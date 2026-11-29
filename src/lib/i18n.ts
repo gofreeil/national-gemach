@@ -29,7 +29,7 @@ register('he', () => Promise.resolve({
         baby: "תינוקות",
         books: "ספרים",
         furniture: "ריהוט",
-        medical: "ציוד רפואי",
+        medical: "ציוד רפואי ותרופות",
         food: "מזון",
         tools: "כלים",
         wedding: "חתונה",

@@ -211,7 +211,7 @@ export const categories: CategoryDef[] = [
     { key: 'baby', label: 'תינוקות', icon: '🍼', image: CAT_IMG('baby') },
     { key: 'books', label: 'ספרים', icon: '📚', image: CAT_IMG('books') },
     { key: 'furniture', label: 'ריהוט', icon: '🪑', image: CAT_IMG('furniture') },
-    { key: 'medical', label: 'ציוד רפואי', icon: '🏥', image: CAT_IMG('medical') },
+    { key: 'medical', label: 'ציוד רפואי ותרופות', icon: '🏥', image: CAT_IMG('medical') },
     { key: 'food', label: 'מזון', icon: '🥫', image: CAT_IMG('food') },
     { key: 'tools', label: 'כלים', icon: '🔧', image: CAT_IMG('tools') },
     { key: 'wedding', label: 'חתונה', icon: '💍', image: CAT_IMG('wedding') },
