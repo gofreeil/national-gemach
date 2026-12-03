@@ -1,6 +1,7 @@
 import type { Cookies, Handle } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { SHARED_COOKIE } from './recovery';
+import { markSignedOut } from './signedOut';
 
 // ============================================================
 // זיהוי אוטומטי בלי לחיצה: מי שהתחבר/נרשם באחד מאתרי *.gofreeil.com נושא
@@ -35,6 +36,7 @@ export const ssoAutoAdopt: Handle = async ({ event, resolve }) => {
 	// התנתקות כאן = התנתקות בכל הרשת
 	if (request.method === 'POST' && url.pathname === '/auth/signout') {
 		clearSharedCookie(cookies, url.hostname);
+		markSignedOut(cookies, url);
 		cookies.delete(TRIED_COOKIE, { path: '/' });
 		return resolve(event);
 	}

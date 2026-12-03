@@ -64,7 +64,7 @@ export function sharedCookieOptions(url: URL) {
 		httpOnly: true,
 		sameSite: 'lax' as const,
 		secure: !local,
-		maxAge: 60 * 60 * 24 * 90,
+		maxAge: 60 * 60 * 24 * 365,
 		...(onNetwork ? { domain: '.gofreeil.com' } : {})
 	};
 }

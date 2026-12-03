@@ -1,6 +1,7 @@
 import type { Handle } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { SHARED_COOKIE, sharedCookieOptions } from './recovery';
+import { signedOutSince } from './signedOut';
 
 // ============================================================
 // נרשם/התחבר פעם אחת → מזוהה בכל אתרי הרשת באותו מכשיר.
@@ -11,8 +12,7 @@ import { SHARED_COOKIE, sharedCookieOptions } from './recovery';
 // רגילה / הרשמה / Google.
 //
 // עוגיית סימון host-only (SHARED_MARK) זוכרת "הסשן הזה משותף עם הרשת".
-// סימון קיים + עוגייה משותפת נעלמה = המשתמש התנתק באתר אחר → מתנתקים גם
-// כאן, ולא מחזירים את העוגייה בכוח (אחרת התנתקות ברשת לא הייתה אפשרית).
+// מתנתקים רק כשיש התנתקות מפורשת מאוחרת מהסימון (ראו signedOut.ts).
 // ============================================================
 
 export const SHARED_MARK = 'gf-shared';
@@ -44,12 +44,13 @@ export const shareSessionHandle: Handle = async ({ event, resolve }) => {
 	}
 
 	if (shared) {
-		if (!mark) cookies.set(SHARED_MARK, '1', markOptions);
+		if (!mark || signedOutSince(cookies, mark))
+			cookies.set(SHARED_MARK, String(Date.now()), markOptions);
 		return resolve(event);
 	}
 
-	if (mark) {
-		// התנתקות באתר אחר ברשת → מתנתקים גם כאן
+	if (mark && signedOutSince(cookies, mark)) {
+		// מישהו לחץ "התנתקות" באתר אחר ברשת → מתנתקים גם כאן
 		for (const c of sessionCookies) cookies.delete(c.name, { path: '/' });
 		cookies.delete(SHARED_MARK, { path: '/' });
 		if (cookies.get('strapi_jwt')) cookies.delete('strapi_jwt', { path: '/' });
@@ -57,13 +58,13 @@ export const shareSessionHandle: Handle = async ({ event, resolve }) => {
 		return resolve(event);
 	}
 
-	// מחובר רק כאן → משתפים עם שאר הרשת
+	// מחובר כאן ואין עוגייה משותפת (חדש, או שפגה/נמחקה בלי התנתקות) → משתפים מחדש
 	try {
 		const session = await event.locals.auth();
 		const jwt = (session?.user as { strapiJwt?: string } | undefined)?.strapiJwt;
 		if (jwt) {
 			cookies.set(SHARED_COOKIE, jwt, sharedCookieOptions(event.url));
-			cookies.set(SHARED_MARK, '1', markOptions);
+			cookies.set(SHARED_MARK, String(Date.now()), markOptions);
 		}
 	} catch {
 		/* סשן לא קריא — ממשיכים בלי שיתוף */
