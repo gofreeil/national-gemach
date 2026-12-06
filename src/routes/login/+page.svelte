@@ -12,6 +12,8 @@
 	let err = $state<string | null>(null);
 
 	// האימייל שהוקלד נשלח לדף השחזור - לא צריך להקליד אותו פעמיים.
+	// כפתור וואטסאפ לאדמין הרשת - למי שנתקע עם הסיסמה/הכניסה
+	const waHref = $derived(`https://wa.me/${data.supportWa}?text=${encodeURIComponent('שלום, אני מתקשה להתחבר לחשבון שלי באתר. אשמח לעזרה.')}`);
 	const forgotHref = $derived(
 		email.includes('@') ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : '/forgot-password'
 	);
@@ -224,6 +226,7 @@
 			/>
 			<div class="-mt-2 text-left">
 				<a href={forgotHref} class="text-sm text-purple-400 hover:text-purple-300">שכחתי סיסמה</a>
+				<a href={waHref} target="_blank" rel="noopener noreferrer" class="ms-3 text-sm text-emerald-400 hover:text-emerald-300">💬 נתקלת בבעיה? כתבו לאדמין בוואטסאפ</a>
 			</div>
 			<button
 				type="submit"
