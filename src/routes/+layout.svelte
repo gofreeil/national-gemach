@@ -3,6 +3,7 @@
     import 'flag-icons/css/flag-icons.min.css';
     import '$lib/i18n';
     import Header from '$lib/components/Header.svelte';
+    import ViewAsUser from '$lib/components/ViewAsUser.svelte';
     import Footer from '$lib/components/Footer.svelte';
     import AdsSidebar from '$lib/components/AdsSidebar.svelte';
     import RightAdBanner from '$lib/components/RightAdBanner.svelte';
@@ -66,6 +67,8 @@
 {/if}
 
 <MobileAdsDrawer user={data.user} />
+<!-- מתג "כניסה כמשתמש רגיל" למנהלים (צף בפינה) -->
+<ViewAsUser uid={data.user?.id} />
 
 <!-- שכבת פרסומת-הביניים (5 שניות בקליק על גמ"ח / "גלה טלפון"). כבויה עד שיעלו פרסומות. -->
 <AdInterstitial />

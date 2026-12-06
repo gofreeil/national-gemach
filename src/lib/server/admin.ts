@@ -10,6 +10,7 @@
 
 import { error, redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
+import { viewingAsUser } from './viewAs';
 import {
     getAdmins,
     normalizeEmail,
@@ -75,6 +76,7 @@ function matchesAny(ids: Set<string>, raw: string): boolean {
  */
 export async function resolveRole(user: SessionUserLike | null | undefined): Promise<AdminRole | null> {
     if (!user || (!user.email && !user.name && !user.phone)) return null;
+    if (viewingAsUser()) return null; // מנהל/ת במצב "תצוגת משתמש רגיל"
     const ids = userIdentifiers(user);
 
     // 1. bootstrap מסביבה
