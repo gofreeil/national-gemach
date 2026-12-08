@@ -22,7 +22,7 @@
         /** מוצגים רק כשהצופה מנהל/ת (לפי userToggle) */
         adminItems?: Item[];
         /** אתרים עם מתג "משתמש רגיל" (ViewAsUser): admin ידוע מראש, או uid ונשאל את /api/view-as */
-        userToggle?: { admin?: boolean; uid?: string | number | null };
+        userToggle?: { admin?: boolean; uid?: string | number | null; superAdmin?: boolean; guest?: boolean };
         views?: View[];
         viewsTitle?: string;
         selector?: string;
@@ -34,49 +34,57 @@
     let menuEl = $state<HTMLElement | null>(null);
     let hot = $state('');
 
-    let asUser = $state(false);
-    let asked = $state(false);
-    const isAdmin = $derived(userToggle?.admin ?? asked);
+    // מצב התצוגה מהעוגייה: '1' משתמש רגיל | 'admin' סופר-אדמין כאדמין | 'guest' אורח
+    let mode = $state('');
+    let asked = $state({ admin: false, superAdmin: false });
+    let wasSuper = $state(false);
+    const isAdmin = $derived(userToggle?.admin || asked.admin || mode === 'admin');
+    const isSuper = $derived(userToggle?.superAdmin || asked.superAdmin || (!!mode && wasSuper));
 
     $effect(() => {
         if (!userToggle) return;
+        mode = document.cookie.match(/(?:^|;\s*)view_as_user=(1|admin|guest)(?:;|$)/)?.[1] ?? '';
+        wasSuper = localStorage.getItem('pqm_super') === '1';
         const id = userToggle.uid ? String(userToggle.uid) : '';
-        asUser = /(?:^|;\s*)view_as_user=1(?:;|$)/.test(document.cookie);
-        if (asUser || userToggle.admin !== undefined || !id) return;
-        const key = `vau:${id}`;
+        if (userToggle.admin !== undefined || !id) return;
+        const key = `pqm:${id}:${mode}`;
         (async () => {
             try {
-                const hit = sessionStorage.getItem(key);
-                if (hit !== null) {
-                    asked = hit === '1';
-                    return;
+                let hit = sessionStorage.getItem(key);
+                if (hit === null) {
+                    const res = await fetch('/api/view-as');
+                    hit = res.ok ? await res.text() : '{}';
+                    sessionStorage.setItem(key, hit);
                 }
-                const res = await fetch('/api/view-as');
-                asked = res.ok && !!(await res.json()).admin;
-                sessionStorage.setItem(key, asked ? '1' : '0');
+                const out = JSON.parse(hit);
+                asked = { admin: !!out.admin, superAdmin: !!out.superAdmin };
             } catch {
                 /* בלי רשת - בלי אפשרויות ניהול */
             }
         })();
     });
 
-    function setAsUser(on: boolean) {
-        document.cookie = on
-            ? 'view_as_user=1; path=/; max-age=86400; SameSite=Lax'
-            : 'view_as_user=; path=/; max-age=0; SameSite=Lax';
-        if (on && /^\/(admin|dashboard)(\/|$)/.test(location.pathname)) location.href = '/';
+    function setMode(next: '' | '1' | 'admin' | 'guest') {
+        if (isSuper) localStorage.setItem('pqm_super', '1');
+        else localStorage.removeItem('pqm_super');
+        document.cookie = `view_as_user=${next}; path=/; max-age=${next ? 86400 : 0}; SameSite=Lax`;
+        const closed = next === 'guest' || (next === '1' && /^\/(admin|dashboard)(\/|$)/.test(location.pathname));
+        if (closed) location.href = '/';
         else location.reload();
     }
 
-    const items = $derived(isAdmin && !asUser ? [...base, ...adminItems] : base);
-    const views = $derived<View[]>(
-        custom.length || !userToggle || !(isAdmin || asUser)
-            ? custom
-            : [
-                  { icon: '🛡️', label: 'התחבר כאדמין', on: !asUser, pick: () => setAsUser(false) },
-                  { icon: '👤', label: 'התחבר כמשתמש מחובר', on: asUser, pick: () => setAsUser(true) },
-              ],
-    );
+    const items = $derived(isAdmin && mode !== '1' ? [...base, ...adminItems] : base);
+    const views = $derived.by<View[]>(() => {
+        if (custom.length || !userToggle || !(isAdmin || mode)) return custom;
+        return [
+            ...(isSuper ? [{ icon: '👑', label: 'התחבר כסופר אדמין', on: !mode, pick: () => setMode('') }] : []),
+            { icon: '🛡️', label: 'התחבר כאדמין', on: isSuper ? mode === 'admin' : !mode, pick: () => setMode(isSuper ? 'admin' : '') },
+            { icon: '👤', label: 'התחבר כמשתמש מחובר', on: mode === '1', pick: () => setMode('1') },
+            ...(userToggle.guest ? [{ icon: '👻', label: 'הכנס כאורח', pick: () => setMode('guest') }] : []),
+        ];
+    });
+    // אורח לא רואה את כפתור הפרופיל, ולכן הדרך חזרה היא כפתור צף
+    const goBack = $derived(back ?? (userToggle?.guest && mode === 'guest' ? () => setMode('') : undefined));
 
     const PULL = 22; // כמה האצבע צריכה לרדת כדי לפתוח
 
@@ -212,8 +220,8 @@
     </div>
 {/if}
 
-{#if back}
-    <button type="button" class="back" dir="rtl" onclick={back}>{backLabel}</button>
+{#if goBack}
+    <button type="button" class="back" dir="rtl" onclick={goBack}>{backLabel}</button>
 {/if}
 
 <style>

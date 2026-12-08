@@ -10,10 +10,13 @@ export const GET: RequestHandler = async (event) => {
     event.setHeaders({ 'cache-control': 'private, no-store' });
     const { locals } = event;
     let admin = false;
+    let superAdmin = false;
     try {
-        admin = (await resolveRole((await locals.auth())?.user)) !== null;
+        const role = (await resolveRole((await locals.auth())?.user));
+        admin = role !== null;
+        superAdmin = role === 'super_admin';
     } catch {
         /* אורח / שרת המשתמשים לא זמין — בלי מתג */
     }
-    return json({ admin });
+    return json({ admin, superAdmin });
 };

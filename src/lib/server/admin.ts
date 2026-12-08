@@ -10,7 +10,7 @@
 
 import { error, redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
-import { viewingAsUser } from './viewAs';
+import { viewingAsUser, viewingAsAdmin } from './viewAs';
 import {
     getAdmins,
     normalizeEmail,
@@ -75,6 +75,11 @@ function matchesAny(ids: Set<string>, raw: string): boolean {
  * super_admin גובר על admin אם קיימת התאמה לשניהם.
  */
 export async function resolveRole(user: SessionUserLike | null | undefined): Promise<AdminRole | null> {
+    const role = await actualRole(user);
+    return role === 'super_admin' && viewingAsAdmin() ? 'admin' : role;
+}
+
+async function actualRole(user: SessionUserLike | null | undefined): Promise<AdminRole | null> {
     if (!user || (!user.email && !user.name && !user.phone)) return null;
     if (viewingAsUser()) return null; // מנהל/ת במצב "תצוגת משתמש רגיל"
     const ids = userIdentifiers(user);

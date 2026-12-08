@@ -72,7 +72,7 @@
 <ViewAsUser uid={data.user?.id} />
 <ProfileQuickMenu
 	items={data.user ? [{ href: '/profile', icon: '👤', label: 'האזור האישי' }, { href: '/advertise/manage', icon: '📢', label: 'הפרסומות שלי' }, { href: '/gemachim', icon: '🤝', label: 'כל הגמ"חים' }] : []}
-	adminItems={[{ href: '/profile#admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/ads', icon: '📋', label: 'ניהול פרסומות' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }]} userToggle={{ uid: data.user?.id }}
+	adminItems={[{ href: '/profile#admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/ads', icon: '📋', label: 'ניהול פרסומות' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }]} userToggle={{ guest: true, uid: data.user?.id }}
 />
 
 <!-- שכבת פרסומת-הביניים (5 שניות בקליק על גמ"ח / "גלה טלפון"). כבויה עד שיעלו פרסומות. -->
