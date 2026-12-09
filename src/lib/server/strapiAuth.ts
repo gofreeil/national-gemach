@@ -60,27 +60,55 @@ export function readCookie(cookieHeader: string | null | undefined, name: string
 	return null;
 }
 
+/**
+ * כשל מול ה-Strapi המשותף, עם הסטטוס — 0 = לא הגענו לשרת בכלל (רשת).
+ * בלי זה אי אפשר להבדיל "סיסמה שגויה" (400) מ"השרת נפל" (5xx/רשת), וכל כשל נראה למשתמש
+ * כמו סיסמה שגויה / "האימייל כבר קיים".
+ */
+export class StrapiAuthError extends Error {
+	constructor(
+		message: string,
+		readonly status: number,
+		/** גוף התשובה של Strapi (קטוע) — הודעת שגיאה בלבד, לא תוכן אישי */
+		readonly body = ''
+	) {
+		super(message);
+		this.name = 'StrapiAuthError';
+	}
+	/** השרת/הרשת תקולים (לא הקלט של המשתמש) */
+	get isOutage(): boolean {
+		return this.status === 0 || this.status >= 500 || this.status === 429;
+	}
+}
+
+async function strapiAuthPost(path: string, what: string, payload: unknown): Promise<Response> {
+	try {
+		return await fetch(STRAPI_URL + path, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		});
+	} catch (e) {
+		throw new StrapiAuthError(`${what} network error: ${(e as Error)?.message ?? e}`, 0);
+	}
+}
+
 /** לוגין מול ה-Strapi המשותף */
 export async function strapiLogin(identifier: string, password: string): Promise<{ jwt: string; user: StrapiUser }> {
-	const res = await fetch(STRAPI_URL + '/api/auth/local', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ identifier, password })
-	});
-	if (!res.ok) throw new Error('login failed');
+	const res = await strapiAuthPost('/api/auth/local', 'login', { identifier, password });
+	if (!res.ok) {
+		const body = (await res.text().catch(() => '')).slice(0, 300);
+		throw new StrapiAuthError('login failed', res.status, body);
+	}
 	return res.json();
 }
 
 /** הרשמה ל-Strapi המשותף */
 export async function strapiRegister(username: string, email: string, password: string): Promise<{ jwt: string; user: StrapiUser }> {
-	const res = await fetch(STRAPI_URL + '/api/auth/local/register', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ username, email, password })
-	});
+	const res = await strapiAuthPost('/api/auth/local/register', 'register', { username, email, password });
 	if (!res.ok) {
-		const text = await res.text();
-		throw new Error('register failed: ' + text);
+		const text = await res.text().catch(() => '');
+		throw new StrapiAuthError('register failed: ' + text, res.status, text.slice(0, 300));
 	}
 	return res.json();
 }

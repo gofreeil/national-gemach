@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import FormFeedback from '$lib/components/FormFeedback.svelte';
+	import { createForgivingForm } from '$lib/forgivingForm.svelte';
 
 	let { data, form } = $props();
 
 	let email = $state(data.email || '');
-	let loading = $state(false);
+	// טופס סלחני (ראו $lib/forgivingForm.svelte): בלי בועת דפדפן, משוב ליד הכפתור, כפתור שלא נתקע,
+	// ותקלת רשת לא מוחקת את האימייל שהוקלד. reset:false — האימייל נשאר בשדה גם אחרי שליחה.
+	const ff = createForgivingForm({ id: 'forgot-feedback', reset: false });
+	const ffResend = createForgivingForm({ id: 'forgot-resend-feedback', reset: false });
 	// בפועל השרת מגביל לשליחה אחת ל-45 שניות לכתובת; מעט מעל כדי שהלחיצה החוזרת תמיד תשלח.
 	const COOLDOWN = 50;
 	let cooldown = $state(0);
@@ -75,32 +80,18 @@
 					<li>הקלקה על הקישור במייל מחברת אתכם מיד, בלי להתחבר שוב.</li>
 				</ul>
 
-				<form
-					method="POST"
-					action="?/send"
-					use:enhance={() => {
-						loading = true;
-						return async ({ update }) => {
-							await update({ reset: false });
-							loading = false;
-						};
-					}}
-				>
+				<form method="POST" action="?/send" use:enhance={ffResend.enhance}>
 					<input type="hidden" name="email" value={sentTo} />
 					<button
 						type="submit"
-						disabled={loading || cooldown > 0}
+						disabled={ffResend.busy || cooldown > 0}
 						class="w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-bold text-gray-200 transition hover:bg-white/10 disabled:cursor-default disabled:text-gray-500 disabled:hover:bg-white/5"
 					>
-						{#if loading}שולח…{:else if cooldown > 0}שליחה חוזרת בעוד {cooldown} שנ'{:else}לא הגיע? שלחו שוב{/if}
+						{#if ffResend.busy}שולח…{:else if cooldown > 0}שליחה חוזרת בעוד {cooldown} שנ'{:else}לא הגיע? שלחו שוב{/if}
 					</button>
 				</form>
 
-				{#if form?.error}
-					<div role="alert" class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400">
-						{form.error}
-					</div>
-				{/if}
+				<FormFeedback ff={ffResend} error={form?.error} />
 
 				<p class="mt-5 text-center text-sm text-gray-400">
 					טעות בכתובת?
@@ -119,13 +110,8 @@
 					method="POST"
 					action="?/send"
 					class="space-y-4"
-					use:enhance={() => {
-						loading = true;
-						return async ({ update }) => {
-							await update({ reset: false });
-							loading = false;
-						};
-					}}
+					novalidate
+					use:enhance={ff.enhance}
 				>
 					<label class="block">
 						<span class="mb-1.5 block text-sm text-gray-300">האימייל שלכם</span>
@@ -140,22 +126,19 @@
 							dir="ltr"
 							autofocus
 							required
+							data-label="אימייל"
 							class="w-full rounded-xl border border-white/10 bg-[#1e293b] px-4 py-3 text-left text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
 						/>
 					</label>
 
-					{#if form?.error}
-						<div role="alert" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400">
-							{form.error}
-						</div>
-					{/if}
+					<FormFeedback {ff} error={form?.error} />
 
 					<button
 						type="submit"
-						disabled={loading}
+						disabled={ff.busy}
 						class="w-full rounded-2xl border border-[#3b5794] bg-[#1c2f5a] hover:bg-[#2a4379] px-4 py-3.5 font-bold text-white transition disabled:cursor-wait disabled:opacity-60"
 					>
-						{loading ? 'שולח…' : 'שלחו לי קישור'}
+						{ff.busy ? 'שולח…' : 'שלחו לי קישור'}
 					</button>
 				</form>
 

@@ -20,7 +20,9 @@ export const actions: Actions = {
 		} catch (err) {
 			// הצלחה נזרקת כ-redirect של SvelteKit — מעבירים הלאה
 			if (isRedirect(err)) throw err;
-			// כישלון אימות (עוגייה חסרה/פגה) — חוזרים ל-login עם הודעה גלויה
+			// כישלון אימות (עוגייה חסרה/פגה) — חוזרים ל-login עם הודעה גלויה.
+			// נרשם ביומן: כשל אמיתי (שרת) נראה מבחוץ בדיוק כמו עוגייה פגה.
+			console.warn('[community-callback] SSO signIn failed:', err instanceof Error ? err.message : err);
 			throw redirect(303, '/login?error=sso_failed');
 		}
 	}

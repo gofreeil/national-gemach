@@ -27,7 +27,7 @@ export function createGemachDraft(key: string, opts: { skip?: () => boolean } = 
         get options() {
             return {
                 key,
-                serialize: (fd: FormData) => parseGemachForm(fd).input,
+                serialize: (fd: FormData) => parseGemachForm(fd, { keepRaw: true }).input,
                 enabled: ready
             };
         },

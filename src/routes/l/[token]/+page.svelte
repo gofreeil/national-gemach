@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { enhance } from '$app/forms';
+    import FormFeedback from '$lib/components/FormFeedback.svelte';
+    import { createForgivingForm } from '$lib/forgivingForm.svelte';
     import 'leaflet/dist/leaflet.css';
     import type { Map as LMap, Marker } from 'leaflet';
 
@@ -14,7 +16,10 @@
     // הנקודה שתישמר; null = עוד לא נדקר (גמ"ח שלא אותר)
     let point = $state<{ lat: number; lng: number } | null>(null);
     let moved = $state(false);
-    let busy = $state(false);
+    // טפסים סלחניים (ראו $lib/forgivingForm.svelte): הכפתור לא נתקע גם כשהרשת נופלת, ותקלה
+    // מוצגת ליד הכפתורים במקום להחליף את הדף (והמפה) בדף שגיאה.
+    const ff = createForgivingForm({ id: 'geo-feedback', reset: false });
+    const busy = $derived(ff.busy);
 
     onMount(() => {
         if (data.state !== 'ok') return;
@@ -106,7 +111,7 @@
             </p>
 
             <form method="POST" action="?/find" class="flex gap-2"
-                use:enhance={() => { busy = true; return async ({ update }) => { await update({ reset: false }); busy = false; }; }}>
+                use:enhance={ff.enhance}>
                 <input name="q" placeholder="חיפוש כתובת, למשל: הרצל 5, {g.city || 'ירושלים'}"
                     defaultValue={[g.address, g.city].filter(Boolean).join(', ')}
                     class="flex-1 min-w-0 rounded-xl border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
@@ -136,11 +141,11 @@
 
             <div class="flex flex-wrap gap-2 justify-end">
                 {#if data.placed && !moved}
-                    <form method="POST" action="?/confirm" use:enhance={() => { busy = true; return async ({ update }) => { await update(); busy = false; }; }}>
+                    <form method="POST" action="?/confirm" use:enhance={ff.enhance}>
                         <button disabled={busy} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">✓ המיקום נכון</button>
                     </form>
                 {/if}
-                <form id="geo-save" method="POST" action="?/save" use:enhance={() => { busy = true; return async ({ update }) => { await update(); busy = false; }; }}>
+                <form id="geo-save" method="POST" action="?/save" use:enhance={ff.enhance}>
                     <input type="hidden" name="lat" value={point?.lat ?? ''} />
                     <input type="hidden" name="lng" value={point?.lng ?? ''} />
                     <button disabled={busy || !point || (data.placed && !moved)}
@@ -149,6 +154,7 @@
                     </button>
                 </form>
             </div>
+            <FormFeedback {ff} />
         {/if}
     </div>
 </div>

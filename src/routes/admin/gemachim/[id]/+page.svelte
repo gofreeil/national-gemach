@@ -4,10 +4,10 @@
     import DraftRestoredNotice from '$lib/components/DraftRestoredNotice.svelte';
     import { formDraft } from '$lib/formDraft';
     import { createGemachDraft } from '$lib/gemachDraft.svelte';
+    import { createForgivingForm } from '$lib/forgivingForm.svelte';
+    import FormFeedback from '$lib/components/FormFeedback.svelte';
 
     let { data, form } = $props();
-    let saving = $state(false);
-    let deleting = $state(false);
     let confirmDelete = $state(false);
 
     const draft = createGemachDraft(`admin-gemach-edit:${data.gemach.id}`, { skip: () => !!form?.values });
@@ -15,6 +15,11 @@
     // בעריכה: אם הייתה שגיאה נשתמש בערכים שהוזנו, אחרת בשינויים שלא נשמרו,
     // ואחרת בגמ"ח מה-DB
     const initial = $derived(form?.values ?? draft.restored ?? data.gemach);
+
+    // טופס סלחני: בדיקת חובה משלנו + משוב ליד הכפתור + כפתור שלא נתקע (ראו $lib/forgivingForm.svelte)
+    const ff = createForgivingForm({ onSaved: () => draft.saved() });
+    // מחיקה: אותו דפוס — כפתור שלא נתקע, וכשל מוצג ליד הכפתור
+    const ffDelete = createForgivingForm({ id: 'delete-feedback' });
 </script>
 
 <svelte:head><title>עריכת {data.gemach.name} – פאנל ניהול</title></svelte:head>
@@ -25,33 +30,25 @@
         <a href="/admin/gemachim" class="text-sm text-gray-400 hover:text-white">→ לרשימה</a>
     </div>
 
-    {#if form?.error}
-        <div class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{form.error}</div>
-    {/if}
-
     {#if draft.restored}
         <DraftRestoredNotice onDiscard={() => draft.discard()} label="העריכה" />
     {/if}
 
-    <form method="POST" action="?/update"
+    <form method="POST" action="?/update" novalidate
         use:formDraft={draft.options}
-        use:enhance={() => {
-            saving = true;
-            return async ({ result, update }) => {
-                if (result.type === 'redirect' || result.type === 'success') draft.saved();
-                await update();
-                saving = false;
-            };
-        }}
+        use:enhance={ff.enhance}
         class="card p-5 md:p-6">
         {#key initial}
             <GemachFormFields gemach={initial} categories={data.categories} cities={data.cities} />
         {/key}
 
+        <!-- המשוב ליד הכפתור ובטווח הראייה — לא בראש הדף, שם הוא נגלל מחוץ למסך -->
+        <FormFeedback {ff} error={form?.deleteFailed ? '' : form?.error} />
+
         <div class="flex flex-wrap items-center gap-3 mt-6 pt-5 border-t border-[#3b5794]">
-            <button type="submit" disabled={saving}
+            <button type="submit" disabled={ff.busy}
                 class="rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3 font-bold text-white transition hover:opacity-90 disabled:opacity-60">
-                {saving ? 'שומר...' : 'שמור שינויים'}
+                {ff.busy ? 'שומר...' : 'שמור שינויים'}
             </button>
             <a href="/admin/gemachim" class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-6 py-3 font-bold text-white transition-colors">ביטול</a>
             <span class="flex-1"></span>
@@ -69,15 +66,16 @@
             <p class="text-red-200 font-bold mb-1">למחוק את "{data.gemach.name}"?</p>
             <p class="text-sm text-gray-400 mb-4">הגמ"ח יימחק לצמיתות מהמאגר — כולל מאתר "קהילה בשכונה". לא ניתן לשחזר.</p>
             <div class="flex items-center gap-3">
-                <form method="POST" action="?/delete" use:enhance={() => { deleting = true; return async ({ update }) => { await update(); deleting = false; }; }}>
-                    <button type="submit" disabled={deleting}
+                <form method="POST" action="?/delete" use:enhance={ffDelete.enhance}>
+                    <button type="submit" disabled={ffDelete.busy}
                         class="rounded-xl bg-red-600 hover:bg-red-500 px-6 py-3 font-bold text-white transition-colors disabled:opacity-60">
-                        {deleting ? 'מוחק...' : 'כן, מחק לצמיתות'}
+                        {ffDelete.busy ? 'מוחק...' : 'כן, מחק לצמיתות'}
                     </button>
                 </form>
                 <button type="button" onclick={() => confirmDelete = false}
                     class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-6 py-3 font-bold text-white transition-colors">ביטול</button>
             </div>
+            <FormFeedback ff={ffDelete} error={form?.deleteFailed ? form.error : ''} />
         </div>
     {/if}
 </div>

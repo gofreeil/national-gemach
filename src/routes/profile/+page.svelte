@@ -5,6 +5,8 @@
 	import AdCardPreview from '$lib/components/AdCardPreview.svelte';
 	import VisitorStatsCard from '$lib/components/VisitorStatsCard.svelte';
 	import { statusView, needsRenewal, type AdStatusKind } from '$lib/adOwner';
+	import FormFeedback from '$lib/components/FormFeedback.svelte';
+	import { createForgivingForm } from '$lib/forgivingForm.svelte';
 
 	/** תאריך+שעה של הפצת SMS, בשעון ישראל */
 	const DATE_FMT = new Intl.DateTimeFormat('he-IL', {
@@ -32,8 +34,11 @@
 	}
 
 	// באנר "הוסיפו נייד" — מוצג כל עוד אין למשתמש נייד מאומת, ונעלם לתמיד
-	// אחרי אימות (needPhone מה-load). phoneBusy מונע לחיצה כפולה בשליחה.
-	let phoneBusy = $state(false);
+	// אחרי אימות (needPhone מה-load). טופס סלחני (ראו $lib/forgivingForm.svelte): בלי בועת דפדפן
+	// (לא מוצגת בדפדפני-פנים), הכפתור לא נתקע גם כשהרשת נופלת, והמספר שהוקלד נשאר.
+	const ffPhone = createForgivingForm({ id: 'phone-feedback', reset: false });
+	const ffVerify = createForgivingForm({ id: 'phone-verify-feedback', reset: false });
+	const phoneBusy = $derived(ffPhone.busy || ffVerify.busy);
 
 	// התפקיד מגיע מ-+layout.server (זמין בכל דף); null = משתמש רגיל
 	const role = $derived(data.adminRole as AdminNavRole | null);
@@ -123,10 +128,10 @@
 			{/if}
 			{#if form?.phoneCodeSent}
 				<p class="mt-2.5 text-sm font-bold text-amber-200">📲 נשלח קוד בן 6 ספרות ל-{form.phoneValue}</p>
-				<form method="POST" action="?/verifyPhone" class="mt-2 flex flex-wrap items-center gap-2"
-					use:enhance={() => { phoneBusy = true; return async ({ update }) => { await update({ reset: false }); phoneBusy = false; }; }}>
+				<form method="POST" action="?/verifyPhone" class="mt-2 flex flex-wrap items-center gap-2" novalidate
+					use:enhance={ffVerify.enhance}>
 					<input type="hidden" name="phone" value={form.phoneValue ?? ''} />
-					<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required
+					<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required data-label="קוד האימות"
 						placeholder="הקוד מה-SMS" dir="ltr"
 						class="w-32 rounded-xl border border-amber-500/30 bg-[#0f1c3d] px-3 py-2 text-center text-sm font-bold tracking-widest text-white placeholder:text-gray-500 focus:border-amber-400 focus:outline-none" />
 					<button type="submit" disabled={phoneBusy}
@@ -138,10 +143,11 @@
 						שליחה חוזרת
 					</button>
 				</form>
+				<FormFeedback ff={ffVerify} />
 			{:else}
-				<form method="POST" action="?/sendPhoneCode" class="mt-2.5 flex flex-wrap items-center gap-2"
-					use:enhance={() => { phoneBusy = true; return async ({ update }) => { await update({ reset: false }); phoneBusy = false; }; }}>
-					<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required
+				<form method="POST" action="?/sendPhoneCode" class="mt-2.5 flex flex-wrap items-center gap-2" novalidate
+					use:enhance={ffPhone.enhance}>
+					<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required data-label="מספר נייד"
 						defaultValue={form?.phoneValue ?? ''}
 						placeholder="050-1234567" dir="ltr"
 						class="w-44 rounded-xl border border-amber-500/30 bg-[#0f1c3d] px-3 py-2 text-center text-sm font-bold text-white placeholder:text-gray-500 focus:border-amber-400 focus:outline-none" />
@@ -150,6 +156,7 @@
 						{phoneBusy ? 'שולח...' : 'הוספת נייד'}
 					</button>
 				</form>
+				<FormFeedback ff={ffPhone} />
 			{/if}
 		</section>
 	{/if}

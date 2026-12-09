@@ -6,6 +6,7 @@
     import { imageDrop } from '$lib/imageDrop';
     import { compressImage, dataUriWeightKb, MAX_GALLERY_IMAGES, MAX_TOTAL_IMAGE_KB } from '$lib/imageCompress';
     import { DEFAULT_FIT, isCustomFit, fitStyle, fitObjectClass, type ImageFit } from '$lib/imageFit';
+    import { cleanLink, STRING_MAX } from '$lib/fieldLimits';
 
     let {
         gemach = null,
@@ -44,6 +45,31 @@
     }
     function removeDonateRow(i: number) {
         donateRows = donateRows.filter((_, j) => j !== i);
+    }
+
+    // ---- קישורים: לא חוסמים, מנקים ואומרים מה קרה ----
+    // קישור לא תקין (הודעה שלמה שהודבקה, כתובת בלי https://) היה עוצר את כל הטופס בבועת
+    // דפדפן — שלא מוצגת בדפדפני-פנים של וואטסאפ/טלגרם. עכשיו בעזיבת השדה ממצים את הכתובת
+    // מהטקסט ומוסיפים https://; ואם אין שם כתובת בכלל — אומרים שהקישור לא יישמר
+    // (השרת משמיט אותו ושומר את שאר הגמ"ח, ראו parseGemachForm).
+    // svelte-ignore state_referenced_locally
+    let linkValue = $state(gemach?.link ?? '');
+    let linkNote = $state('');
+    function tidyLink() {
+        const typed = linkValue.trim();
+        if (!typed) { linkNote = ''; return; }
+        const url = cleanLink(typed);
+        if (!url) {
+            linkNote = 'לא זוהתה כתובת אינטרנט — הקישור לא יישמר. הדביקו כתובת מלאה, למשל https://example.com';
+            return;
+        }
+        linkNote = url !== typed ? 'הוצאנו מהטקסט את הכתובת עצמה — כדאי לוודא שהיא נכונה.' : '';
+        linkValue = url;
+    }
+    function tidyDonateLink(row: DonateOption) {
+        if (row.kind !== 'link') return;
+        const url = cleanLink(row.value);
+        if (url) row.value = url;
     }
 
     // ---- נושאים ----
@@ -271,6 +297,10 @@
         {#each selectedCats as key (key)}
             <input type="hidden" name="categories" value={key} />
         {/each}
+        <!-- בדיקת חובה משלנו (novalidate): בלי שדה אמיתי בקבוצה הזו, "בלי נושא" לא היה
+             נתפס ב-input:invalid ונרשם ברשימת "חסר למלא" רק אחרי סבב שרת. לא נשלח (אין name). -->
+        <input class="sr-only" tabindex="-1" required data-label="נושא (לפחות אחד)"
+            value={selectedCats.length ? 'ok' : ''} />
         <div class="flex flex-wrap gap-2">
             {#each categories as cat (cat.key)}
                 {@const idx = selectedCats.indexOf(cat.key)}
@@ -509,7 +539,7 @@
     <!-- עיר -->
     <div>
         <label for="f-city" class="block text-sm font-bold text-gray-300 mb-1">עיר <span class="text-red-400">*</span></label>
-        <input id="f-city" name="city" required list="cities-list" defaultValue={gemach?.city ?? ''}
+        <input id="f-city" name="city" required list="cities-list" maxlength={STRING_MAX} defaultValue={gemach?.city ?? ''}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="לדוגמה: ירושלים" />
         <datalist id="cities-list">
@@ -522,7 +552,7 @@
     <!-- שכונה -->
     <div>
         <label for="f-neighborhood" class="block text-sm font-bold text-gray-300 mb-1">שכונה</label>
-        <input id="f-neighborhood" name="neighborhood" defaultValue={gemach?.neighborhood ?? ''}
+        <input id="f-neighborhood" name="neighborhood" maxlength={STRING_MAX} defaultValue={gemach?.neighborhood ?? ''}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="לדוגמה: קרית משה" />
     </div>
@@ -530,7 +560,7 @@
     <!-- כתובת -->
     <div>
         <label for="f-address" class="block text-sm font-bold text-gray-300 mb-1">כתובת</label>
-        <input id="f-address" name="address" defaultValue={gemach?.address ?? ''}
+        <input id="f-address" name="address" maxlength={STRING_MAX} defaultValue={gemach?.address ?? ''}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="רחוב ומספר" />
         <!-- רוב הגמ"חים פועלים מדירה פרטית — יש בעלים שלא רוצים את הכתובת באינטרנט.
@@ -576,7 +606,7 @@
     <!-- טלפון -->
     <div>
         <label for="f-phone" class="block text-sm font-bold text-gray-300 mb-1">טלפון</label>
-        <input id="f-phone" name="phone" defaultValue={gemach?.phone ?? ''} inputmode="tel" dir="ltr"
+        <input id="f-phone" name="phone" maxlength={STRING_MAX} defaultValue={gemach?.phone ?? ''} inputmode="tel" dir="ltr"
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none text-right"
             placeholder="לדוגמה: 02-5001234" />
         <!-- פניות מהאתר ב-SMS — רק למי שבחר; נשלחות לנייד שבכרטיס (ראו inquiry.ts) -->
@@ -590,7 +620,7 @@
     <!-- איש קשר -->
     <div>
         <label for="f-contact" class="block text-sm font-bold text-gray-300 mb-1">איש קשר</label>
-        <input id="f-contact" name="contact" defaultValue={gemach?.contact ?? ''}
+        <input id="f-contact" name="contact" maxlength={STRING_MAX} defaultValue={gemach?.contact ?? ''}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="שם האחראי/ת על הגמ&quot;ח" />
     </div>
@@ -627,9 +657,15 @@
     <!-- קישור -->
     <div class="md:col-span-2">
         <label for="f-link" class="block text-sm font-bold text-gray-300 mb-1">קישור (אתר / טופס)</label>
-        <input id="f-link" name="link" type="url" defaultValue={gemach?.link ?? ''} dir="ltr"
+        <!-- type=text ולא url: type=url עוצר את כל הטופס בבועת דפדפן על כל מה שאינו כתובת מושלמת.
+             בלי maxlength בכוונה — הדבקת הודעה ארוכה לא תיחתך לפני שהכתובת שבתוכה מחולצת. -->
+        <input id="f-link" name="link" type="text" inputmode="url" bind:value={linkValue} dir="ltr"
+            onblur={tidyLink} oninput={() => (linkNote = '')}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none text-right"
             placeholder="https://..." />
+        {#if linkNote}
+            <p class="mt-1.5 inline-block rounded-lg border border-amber-400/50 bg-amber-950/80 px-3 py-1.5 text-xs font-semibold text-amber-100">{linkNote}</p>
+        {/if}
     </div>
 
     <!-- דרכי תרומה — אופציונלי, מקופל עד שמבקשים; כמה שורות במקביל -->
@@ -653,13 +689,18 @@
                             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none resize-y"
                             placeholder={def.placeholder}></textarea>
                     {:else}
+                        <!-- type=text גם לקישור (ראו #f-link): בועת הדפדפן לא חוסמת, והכתובת מנוקה בעזיבת השדה -->
                         <input name="donate_value" bind:value={row.value} aria-label="פרטי {def.label}"
-                            type={row.kind === 'link' ? 'url' : 'text'} inputmode={row.kind === 'bit' ? 'tel' : undefined} dir="ltr"
+                            type="text" inputmode={row.kind === 'bit' ? 'tel' : row.kind === 'link' ? 'url' : undefined} dir="ltr"
+                            onblur={() => tidyDonateLink(row)}
                             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none text-right"
                             placeholder={def.placeholder} />
                     {/if}
                     <button type="button" onclick={() => removeDonateRow(i)} aria-label="הסר דרך תרומה"
                         class="rounded-xl border border-[#3b5794] bg-[#1e293b] px-3 py-3 text-gray-300 hover:text-red-300 hover:border-red-400/50 transition-colors">✕</button>
+                    {#if row.kind === 'link' && row.value.trim() && !cleanLink(row.value)}
+                        <p class="sm:col-start-2 text-xs font-semibold text-amber-300">לא זוהתה כתובת אינטרנט — השורה הזו לא תישמר. הדביקו כתובת מלאה, למשל https://example.com</p>
+                    {/if}
                 </div>
             {/each}
             <button type="button" onclick={addDonateRow}

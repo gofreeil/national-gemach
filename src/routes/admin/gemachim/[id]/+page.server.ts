@@ -37,7 +37,7 @@ export const actions: Actions = {
 			await deleteGemach(params.id);
 		} catch (e) {
 			console.error('[admin] deleteGemach failed:', e);
-			return fail(500, { error: 'מחיקת הגמ"ח נכשלה. נסה שוב.' });
+			return fail(500, { error: 'מחיקת הגמ"ח נכשלה. נסה שוב.', deleteFailed: true });
 		}
 		throw redirect(303, '/admin/gemachim?flash=deleted');
 	}

@@ -3,13 +3,19 @@
 	import PasswordInput from '$lib/components/PasswordInput.svelte';
 	import { signIn } from '@auth/sveltekit/client';
 	import GuestDraftBanner from '$lib/components/GuestDraftBanner.svelte';
+	import FormFeedback from '$lib/components/FormFeedback.svelte';
+	import { createForgivingForm } from '$lib/forgivingForm.svelte';
 
 	let { data } = $props();
 
 	let email = $state('');
 	let password = $state('');
-	let loading = $state<'google' | 'facebook' | 'credentials' | 'sso' | null>(null);
-	let err = $state<string | null>(null);
+	let loading = $state<'google' | 'facebook' | 'sso' | null>(null);
+	// סיסמה/אימייל שגויים (לא תקלת שרת) — מציגים ליד הכפתור את הרמזים לפעולה
+	let wrongCreds = $state(false);
+	// טופס סלחני (ראו $lib/forgivingForm.svelte): בדיקת חובה משלנו במקום בועת הדפדפן (שלא מוצגת
+	// בדפדפני-פנים של וואטסאפ/טלגרם), הודעה ליד הכפתור, וכפתור שלא נתקע גם כשהרשת נופלת.
+	const ff = createForgivingForm();
 
 	// האימייל שהוקלד נשלח לדף השחזור - לא צריך להקליד אותו פעמיים.
 	// כפתור וואטסאפ לאדמין הרשת - למי שנתקע עם הסיסמה/הכניסה
@@ -53,22 +59,30 @@
 		signIn(provider, { callbackUrl: withWelcome(data.redirectTo || '/') });
 	}
 
-	async function credentials(e: Event) {
+	function credentials(e: SubmitEvent) {
 		e.preventDefault();
-		loading = 'credentials';
-		err = null;
-		const res = await signIn('credentials', {
-			email: email.trim().toLowerCase(),
-			password,
-			redirect: false,
-			callbackUrl: data.redirectTo || '/'
-		});
-		if (res?.error) {
-			err = 'אימייל או סיסמה שגויים';
-			loading = null;
-		} else {
+		wrongCreds = false;
+		void ff.run(e.currentTarget as HTMLFormElement, async () => {
+			const res = await signIn('credentials', {
+				email: email.trim().toLowerCase(),
+				password,
+				redirect: false,
+				callbackUrl: data.redirectTo || '/'
+			});
+			if (res?.error) {
+				// שרת ההתחברות לא ענה (ראו LoginServiceUnavailable ב-auth.ts) — לא "סיסמה שגויה":
+				// אחרת משתמש עם סיסמה נכונה מקבל "סיסמה שגויה" בזמן שהשרת למטה ומתחיל לאפס סיסמאות.
+				if (res.code === 'service_unavailable' || res.error === 'Configuration') {
+					ff.fail('שרת ההתחברות לא זמין כרגע — הסיסמה שלכם לא נבדקה. מה שהקלדתם נשמר, נסו שוב בעוד רגע.');
+				} else {
+					wrongCreds = true;
+					ff.fail('אימייל או סיסמה שגויים');
+				}
+				return;
+			}
 			window.location.href = withWelcome(data.redirectTo || '/');
-		}
+			return 'navigating';
+		});
 	}
 
 	// זוהה מראש לפי העוגייה המשותפת (ssoName מהשרת): אין צורך לעבור דרך אתר
@@ -96,17 +110,11 @@
 			<GuestDraftBanner draft={data.draft} />
 		{/if}
 
-		{#if err || data.error}
+		{#if data.error}
 			<div class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400">
-				{err ?? errorText(data.error ?? '')}
-				{#if !err && data.error && data.error !== 'sso_failed'}
+				{errorText(data.error)}
+				{#if data.error !== 'sso_failed'}
 					<span class="mt-1 block text-xs text-red-400/60" dir="ltr">({data.error})</span>
-				{/if}
-				{#if err}
-					<ul class="mt-2 list-disc space-y-1 pr-5 text-right text-xs leading-relaxed text-gray-300">
-						<li>נרשמתם בעבר עם <strong>Google</strong> או <strong>Facebook</strong>? אז אין לכם סיסמה — היכנסו עם הכפתורים שלמעלה.</li>
-						<li>שכחתם את הסיסמה? <a href={forgotHref} class="font-bold text-purple-300 underline">שלחו לי קישור לבחירת סיסמה חדשה</a></li>
-					</ul>
 				{/if}
 			</div>
 		{/if}
@@ -116,7 +124,7 @@
 			<button
 				type="button"
 				onclick={continueAsCommunityUser}
-				disabled={loading !== null}
+				disabled={loading !== null || ff.busy}
 				class="mb-2 flex w-full items-center justify-center gap-2 rounded-2xl login-grad px-4 py-3.5 font-bold text-white transition hover:brightness-110 disabled:opacity-60"
 			>
 				{#if loading === 'sso'}
@@ -165,7 +173,7 @@
 		<button
 			type="button"
 			onclick={() => oauth('google')}
-			disabled={loading !== null}
+			disabled={loading !== null || ff.busy}
 			class="mb-3 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3 font-bold text-gray-900 transition hover:bg-gray-50 disabled:opacity-60"
 		>
 			{#if loading === 'google'}
@@ -187,7 +195,7 @@
 		<button
 			type="button"
 			onclick={() => oauth('facebook')}
-			disabled={loading !== null}
+			disabled={loading !== null || ff.busy}
 			class="mb-3 flex w-full items-center justify-center gap-3 rounded-2xl bg-[#1877F2] px-4 py-3 font-bold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
 		>
 			{#if loading === 'facebook'}
@@ -208,10 +216,11 @@
 			<div class="h-px flex-1 bg-[#1c2f5a]"></div>
 		</div>
 
-		<form onsubmit={credentials} class="space-y-3">
+		<form onsubmit={credentials} novalidate class="space-y-3">
 			<input
 				type="email"
 				required
+				data-label="אימייל"
 				bind:value={email}
 				placeholder="אימייל"
 				autocomplete="email"
@@ -219,6 +228,7 @@
 			/>
 			<PasswordInput
 				required
+				data-label="סיסמה"
 				bind:value={password}
 				placeholder="סיסמה"
 				autocomplete="current-password"
@@ -228,12 +238,21 @@
 				<a href={forgotHref} class="text-sm text-purple-400 hover:text-purple-300">שכחתי סיסמה</a>
 				<a href={waHref} target="_blank" rel="noopener noreferrer" class="ms-3 text-sm text-emerald-400 hover:text-emerald-300">💬 נתקלת בבעיה? כתבו לאדמין בוואטסאפ</a>
 			</div>
+			<!-- המשוב ליד הכפתור ובטווח הראייה — לא בראש הדף, שם הוא נגלל מחוץ למסך -->
+			<FormFeedback {ff}>
+				{#if wrongCreds}
+					<ul class="mt-2 list-disc space-y-1 pr-5 text-right text-xs font-normal leading-relaxed text-red-100">
+						<li>נרשמתם בעבר עם <strong>Google</strong> או <strong>Facebook</strong>? אז אין לכם סיסמה — היכנסו עם הכפתורים שלמעלה.</li>
+						<li>שכחתם את הסיסמה? <a href={forgotHref} class="font-bold text-white underline">שלחו לי קישור לבחירת סיסמה חדשה</a></li>
+					</ul>
+				{/if}
+			</FormFeedback>
 			<button
 				type="submit"
-				disabled={loading === 'credentials'}
+				disabled={ff.busy}
 				class="w-full rounded-2xl border border-[#3b5794] bg-[#1c2f5a] px-4 py-3 font-bold text-white transition hover:bg-[#2a4379] disabled:opacity-60"
 			>
-				{loading === 'credentials' ? 'מתחבר...' : 'התחבר'}
+				{ff.busy ? 'מתחבר...' : 'התחבר'}
 			</button>
 		</form>
 	</div>

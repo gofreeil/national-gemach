@@ -1,12 +1,25 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import FormFeedback from '$lib/components/FormFeedback.svelte';
+	import { createForgivingForm } from '$lib/forgivingForm.svelte';
 
 	let { data, form } = $props();
 
 	let password = $state('');
 	let confirm = $state('');
 	let show = $state(false);
-	let loading = $state(false);
+
+	// טופס סלחני (ראו $lib/forgivingForm.svelte). קודם הכפתור היה כבוי עד ש"הכול תקין" ולא אמר למה —
+	// עכשיו הוא תמיד פעיל, והלחיצה מסבירה ליד הכפתור מה חסר. reset:false — הסיסמה לא נמחקת בכשל.
+	const ff = createForgivingForm({
+		reset: false,
+		check: () =>
+			password.length < 6
+				? 'הסיסמה קצרה מדי — צריך לפחות 6 תווים.'
+				: password !== confirm
+					? 'שתי הסיסמאות עדיין לא זהות — הקלידו את אותה סיסמה בשני השדות.'
+					: null
+	});
 
 	// מד חוזק פשוט: אורך + גיוון. לא חוסם דבר (המינימום היחיד הוא 6 תווים) - רק מכוון לסיסמה טובה יותר.
 	const strength = $derived.by(() => {
@@ -21,7 +34,6 @@
 	const LABELS = ['', 'חלשה', 'סבירה', 'טובה', 'חזקה'];
 	const BAR = ['bg-white/10', 'bg-red-500', 'bg-amber-500', 'bg-lime-500', 'bg-green-500'];
 	const mismatch = $derived(confirm.length > 0 && password !== confirm);
-	const canSubmit = $derived(password.length >= 6 && password === confirm && !loading);
 	const invalidLink = $derived(!data.code || !!form?.expired);
 </script>
 
@@ -55,13 +67,8 @@
 			<form
 				method="POST"
 				class="space-y-4"
-				use:enhance={() => {
-					loading = true;
-					return async ({ update }) => {
-						await update({ reset: false });
-						loading = false;
-					};
-				}}
+				novalidate
+				use:enhance={ff.enhance}
 			>
 				<input type="hidden" name="code" value={data.code} />
 
@@ -74,10 +81,10 @@
 							name="password"
 							bind:value={password}
 							autocomplete="new-password"
-							minlength="6"
 							placeholder="לפחות 6 תווים"
 							autofocus
 							required
+							data-label="סיסמה חדשה"
 							class="w-full rounded-xl border border-white/10 bg-[#1e293b] py-3 pr-4 pl-16 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
 						/>
 						<button
@@ -111,23 +118,20 @@
 						autocomplete="new-password"
 						placeholder="אותה סיסמה"
 						required
+						data-label="אימות סיסמה"
 						class="w-full rounded-xl border border-white/10 bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
 					/>
 				</label>
 				{#if mismatch}<p role="alert" class="-mt-2 text-sm text-red-400">הסיסמאות עדיין לא זהות</p>{/if}
 
-				{#if form?.error}
-					<div role="alert" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400">
-						{form.error}
-					</div>
-				{/if}
+				<FormFeedback {ff} error={form?.error} />
 
 				<button
 					type="submit"
-					disabled={!canSubmit}
+					disabled={ff.busy}
 					class="w-full rounded-2xl border border-[#3b5794] bg-[#1c2f5a] hover:bg-[#2a4379] px-4 py-3.5 font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
 				>
-					{loading ? 'שומר…' : 'שמירת הסיסמה והתחברות'}
+					{ff.busy ? 'שומר…' : 'שמירת הסיסמה והתחברות'}
 				</button>
 			</form>
 		{/if}

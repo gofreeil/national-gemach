@@ -560,6 +560,8 @@
             } else {
                 submitError = "השליחה נכשלה - נסו שוב בעוד רגע";
             }
+            // ההודעה ליד הכפתור, אבל במסך קטן היא יכולה לשבת מחוץ לטווח הראייה — גוללים אליה
+            setTimeout(() => document.getElementById("submit-error")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
         } finally {
             submitting = false;
         }
@@ -1087,7 +1089,7 @@
                     </p>
                 {/if}
                 {#if submitError}
-                    <p class="submit-error">{editId ? "השמירה נכשלה" : "השליחה נכשלה"}: {submitError}</p>
+                    <p id="submit-error" class="submit-error" role="alert">{editId ? "השמירה נכשלה" : "השליחה נכשלה"}: {submitError}</p>
                 {/if}
 
                 <button type="button" onclick={submitAd} disabled={submitting} aria-disabled={!canSubmit} class="submit-btn" class:enabled={canSubmit && !submitting}>

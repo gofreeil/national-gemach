@@ -5,6 +5,7 @@
 
 import { parseImageFitMap, type ImageFit } from '$lib/imageFit';
 import { parseDonateOptions, type DonateOption } from '$lib/gemachData';
+import { STRING_MAX, cleanLink } from '$lib/fieldLimits';
 
 export interface CreateGemachInput {
     name: string;
@@ -73,15 +74,30 @@ export function isSafeHttpUrl(url: string): boolean {
 
 /**
  * מפענח את נתוני טופס הגמ"ח (משותף ליצירה ולעריכה).
- * `input` מוחזר תמיד (לזריעת הטופס מחדש בעת שגיאה); `error` מוגדר אם חסר שדה חובה.
+ * `input` מוחזר תמיד (לזריעת הטופס מחדש בעת שגיאה); `error` מוגדר רק אם חסר שדה חובה.
+ *
+ * טופס סלחני (~/.claude/patterns/forgiving-forms.md): שדה אופציונלי לא תקין לא מפיל שמירה.
+ * מתאימים ושומרים — חותכים שדות string ל-255 תווים (עמודות Strapi; אחרת 500 והגמ"ח כולו
+ * לא נשמר), ממצים קישור מטקסט שהודבק, ומשמיטים קישור שאי אפשר לחלץ ממנו כתובת.
+ * `adjusted` = מה הותאם/הושמט (לרישום ביומן). `keepRaw` — לטיוטה ב-localStorage: שומרים בדיוק
+ * מה שהוקלד, בלי התאמות (חצי קישור שעוד מוקלד לא ייעלם).
  */
 export function parseGemachForm(
 	form: FormData,
-	opts: { admin?: boolean } = {},
-): { input: CreateGemachInput; error?: string } {
+	opts: { admin?: boolean; keepRaw?: boolean } = {},
+): { input: CreateGemachInput; error?: string; adjusted: string[] } {
+	const raw = !!opts.keepRaw;
+	const adjusted: string[] = [];
 	const str = (k: string): string | undefined => {
 		const v = ((form.get(k) as string) ?? '').trim();
 		return v === '' ? undefined : v;
+	};
+	/** שדה שנשמר בעמודת string של Strapi (255 תווים): חותכים ולא נופלים ב-500 */
+	const col = (k: string, label: string): string | undefined => {
+		const v = str(k);
+		if (raw || !v || v.length <= STRING_MAX) return v;
+		adjusted.push(`${label} נחתך ל-${STRING_MAX} תווים`);
+		return v.slice(0, STRING_MAX);
 	};
 
 	const orderRaw = ((form.get('order') as string) ?? '').trim();
@@ -118,17 +134,45 @@ export function parseGemachForm(
 	// (ה-select וה-textarea של כל שורה סמוכים ב-DOM). שורה בלי ערך נשמטת.
 	const kinds  = form.getAll('donate_kind').map(String);
 	const values = form.getAll('donate_value').map(String);
-	const donateOptions = parseDonateOptions(values.map((value, i) => ({ kind: kinds[i], value })));
+	let donateOptions = parseDonateOptions(values.map((value, i) => ({ kind: kinds[i], value })));
+	if (!raw) {
+		// קישור תרומה שהודבק עם טקסט / בלי https:// → ממצים את הכתובת; אין מה לחלץ → השורה נשמטת
+		const fixed: DonateOption[] = [];
+		for (const o of donateOptions) {
+			const looksLikeUrl = o.kind === 'link' || /^https?:/i.test(o.value);
+			if (!looksLikeUrl || isSafeHttpUrl(o.value)) { fixed.push(o); continue; }
+			const url = cleanLink(o.value);
+			if (url) { fixed.push({ ...o, value: url }); adjusted.push('קישור התרומה הותאם'); }
+			else adjusted.push('קישור תרומה שאינו תקין לא נשמר');
+		}
+		donateOptions = fixed;
+	}
+
+	// קישור הגמ"ח: ממצים כתובת מטקסט שהודבק; אין כתובת → לא שומרים אותו (ולא חוסמים)
+	let link = str('link');
+	if (!raw && link) {
+		const url = cleanLink(link);
+		if (!url) adjusted.push('הקישור לא זוהה כתובת ולא נשמר');
+		else if (url !== link) adjusted.push('הקישור הותאם');
+		link = url || undefined;
+	}
+	// כתובת תמונה שהוקלדה: אותו דבר
+	let image = str('image');
+	if (!raw && image && !isSafeImageSrc(image)) {
+		const url = cleanLink(image);
+		adjusted.push(url ? 'כתובת התמונה הותאמה' : 'כתובת התמונה לא תקינה ולא נשמרה');
+		image = url || undefined;
+	}
 
 	const input: CreateGemachInput = {
 		name:         str('name') ?? '',
 		category:     categoriesList[0] ?? '',
 		categories:   categoriesList,
-		city:         str('city') ?? '',
-		neighborhood: str('neighborhood'),
-		phone:        str('phone'),
-		address:      str('address'),
-		contact:      str('contact'),
+		city:         col('city', 'עיר') ?? '',
+		neighborhood: col('neighborhood', 'שכונה'),
+		phone:        col('phone', 'טלפון'),
+		address:      col('address', 'כתובת'),
+		contact:      col('contact', 'איש קשר'),
 		contact2:     str('contact2'),
 		phone2:       str('phone2'),
 		hours:        str('hours'),
@@ -141,11 +185,11 @@ export function parseGemachForm(
 		// (עריכת בעלים של שדרוג פעיל משמרת אותו בשרת, מול הקיים)
 		mapLogo:      form.get('map_logo') === 'active' ? (opts.admin ? 'active' : 'requested')
 		            : form.get('map_logo') === 'requested' ? 'requested' : undefined,
-		link:         str('link'),
+		link,
 		donateOptions,
 		notes:        str('notes'),
-		icon:         str('icon'),
-		image:        str('image'),
+		icon:         col('icon', 'אייקון'),
+		image,
 		images,
 		imageFit,
 		description:  ((form.get('description') as string) ?? '').trim(),
@@ -155,23 +199,16 @@ export function parseGemachForm(
 		featured:     opts.admin ? form.get('featured') === 'true' : false
 	};
 
-	let error: string | undefined;
-	if (!input.name)          error = 'יש להזין שם לגמ"ח';
-	else if (!input.category) error = 'יש לבחור נושא אחד לפחות';
-	else if (!input.city)     error = 'יש להזין עיר';
+	// חסרים רק שדות חובה אמיתיים — ומפרטים את כולם בבת אחת (לא אחד-אחד בכל לחיצה).
 	// התיאור הוא התקציר בכרטיס שברשימות — חובה לבעלים (אדמין פטור, ראה GemachFormFields)
-	else if (!opts.admin && !input.description)
-		error = 'יש להזין תיאור לגמ"ח — הוא מוצג בכרטיס בתצוגה המקדימה';
-	else if (input.image && !isSafeImageSrc(input.image))
-		error = 'כתובת התמונה אינה תקינה — נדרשת כתובת https:// או data:image';
-	else if (input.link && !isSafeHttpUrl(input.link))
-		error = 'הקישור אינו תקין — נדרשת כתובת מלאה שמתחילה ב-https://';
-	else if (input.donateOptions?.some((o) => o.kind === 'link' && !isSafeHttpUrl(o.value)))
-		error = 'קישור התרומה אינו תקין — נדרשת כתובת מלאה שמתחילה ב-https://';
-	else if (input.donateOptions?.some((o) => /^https?:/i.test(o.value) && !isSafeHttpUrl(o.value)))
-		error = 'אחת מדרכי התרומה מכילה קישור לא תקין — נדרשת כתובת מלאה שמתחילה ב-https://';
+	const missing: string[] = [];
+	if (!input.name) missing.push('שם הגמ"ח');
+	if (!input.category) missing.push('נושא (לפחות אחד)');
+	if (!input.city) missing.push('עיר');
+	if (!opts.admin && !input.description) missing.push('תיאור קצר (מוצג בכרטיס)');
+	const error = missing.length ? `חסר למלא: ${missing.join(' · ')}` : undefined;
 
-	return { input, error };
+	return { input, error, adjusted };
 }
 
 /** האם יש בטיוטה משהו ששווה לשחזר (שדה תוכן אחד לפחות) */

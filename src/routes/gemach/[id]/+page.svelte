@@ -15,11 +15,16 @@
     import { isExtremeAspect, displayedImageFit, fitStyle } from '$lib/imageFit';
     import { enhance } from '$app/forms';
     import { linkParts } from '$lib/mapLink';
+    import FormFeedback from '$lib/components/FormFeedback.svelte';
+    import { createForgivingForm } from '$lib/forgivingForm.svelte';
     import type { PageData, ActionData } from './$types';
 
     let { data, form }: { data: PageData; form: ActionData } = $props();
 
-    let claiming = $state(false);
+    // טפסים סלחניים (ראו $lib/forgivingForm.svelte): הכפתור לא נתקע גם כשהרשת נופלת, ותקלה מוצגת
+    // ליד הכפתור במקום להחליף את הדף בדף שגיאה. reset:false — מה שהוקלד לא נמחק בכשל.
+    const ffClaim = createForgivingForm({ id: 'claim-feedback', reset: false });
+    const claiming = $derived(ffClaim.busy);
 
     /** הטלפון מוסתר תמיד (דסקטופ ונייד) עד לחיצה על "גלה טלפון" — הלחיצה
      *  היא נקודת מדידה (אירוע GA). כשפרסומת-הביניים פעילה מוצגת פרסומת
@@ -43,7 +48,8 @@
      *  קופסה עם כל הדרכים (ביט, הוראת קבע, העברה...). מוצג רק כשהבעלים מילא. */
     let donateOpen = $state(false);
     let inquiryOpen = $state(false);
-    let inquiryBusy = $state(false);
+    const ffInquiry = createForgivingForm({ id: 'inquiry-feedback', reset: false });
+    const inquiryBusy = $derived(ffInquiry.busy);
     const donateOptions = $derived(gemach.donateOptions ?? []);
     const isHttp = (v: string) => /^https?:\/\//i.test(v);
     const donateDirectLink = $derived(
@@ -266,7 +272,7 @@
         <!-- הגיע מהקישור החתום שנשלח לנייד שבכרטיס — בעלות מיידית בלחיצה -->
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 px-4 py-3">
             <span class="text-sm font-bold text-blue-100">🤝 הגמ"ח הזה שלך? לחיצה אחת והניהול עובר אליך — בלי המתנה לאישור.</span>
-            <form method="POST" action="?/claim" use:enhance={() => { claiming = true; return async ({ update }) => { await update(); claiming = false; }; }}>
+            <form method="POST" action="?/claim" use:enhance={ffClaim.enhance}>
                 <button type="submit" disabled={claiming}
                     class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-2 text-sm font-bold text-white transition hover:opacity-90 disabled:opacity-60">
                     {claiming ? 'מעביר...' : 'כן, זה הגמ"ח שלי'}
@@ -284,9 +290,9 @@
                 {#if form?.fastError}
                     <p class="mt-1.5 text-xs font-bold text-rose-300">{form.fastError}</p>
                 {/if}
-                <form method="POST" action="?/claimVerify" class="mt-2.5 flex flex-wrap items-center gap-2"
-                    use:enhance={() => { claiming = true; return async ({ update }) => { await update({ reset: false }); claiming = false; }; }}>
-                    <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required
+                <form method="POST" action="?/claimVerify" class="mt-2.5 flex flex-wrap items-center gap-2" novalidate
+                    use:enhance={ffClaim.enhance}>
+                    <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required data-label="קוד האימות"
                         placeholder="הקוד מה-SMS" dir="ltr"
                         class="w-32 rounded-xl border border-blue-500/30 bg-[#0f1c3d] px-3 py-2 text-center text-sm font-bold tracking-widest text-white placeholder:text-gray-500 focus:border-blue-400 focus:outline-none" />
                     <button type="submit" disabled={claiming}
@@ -305,7 +311,7 @@
                         <span class="w-full text-xs font-bold text-rose-300">{form.fastError}</span>
                     {/if}
                     <form method="POST" action="?/claimCode" class="flex flex-wrap items-center gap-3"
-                        use:enhance={() => { claiming = true; return async ({ update }) => { await update(); claiming = false; }; }}>
+                        use:enhance={ffClaim.enhance}>
                         <button type="submit" disabled={claiming}
                             class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-2 text-sm font-bold text-white transition hover:opacity-90 disabled:opacity-60">
                             {claiming ? 'שולח...' : `שלחו לי קוד ב-SMS (***${data.fastPhoneTail})`}
@@ -325,7 +331,7 @@
             {#if form?.fastError}
                 <span class="w-full text-xs font-bold text-rose-300">{form.fastError}</span>
             {/if}
-            <form method="POST" action="?/claim" use:enhance={() => { claiming = true; return async ({ update }) => { await update(); claiming = false; }; }}>
+            <form method="POST" action="?/claim" use:enhance={ffClaim.enhance}>
                 <button type="submit" disabled={claiming}
                     class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-2 text-sm font-bold text-white transition hover:opacity-90 disabled:opacity-60">
                     {claiming ? 'שולח...' : 'כן, זה הגמ"ח שלי'}
@@ -342,6 +348,7 @@
             </a>
         </div>
     {/if}
+    <FormFeedback ff={ffClaim} />
 
     <!-- כרטיס ראשי קומפקטי: גלריה מימין (תמונת השער ראשונה), כל המידע משמאלה -->
     <header class="bg-[#16264d] border border-[#3b5794] rounded-2xl p-4 md:p-5">
@@ -468,8 +475,8 @@
                         {#if form?.inquirySent}
                             <p class="font-bold text-emerald-200">✅ ההודעה נשלחה לבעלי הגמ"ח. הם יחזרו אליכם לטלפון שהשארתם.</p>
                         {:else}
-                            <form method="POST" action="?/inquire" class="grid grid-cols-1 sm:grid-cols-2 gap-2"
-                                use:enhance={() => { inquiryBusy = true; return async ({ update }) => { await update({ reset: false }); inquiryBusy = false; }; }}>
+                            <form method="POST" action="?/inquire" class="grid grid-cols-1 sm:grid-cols-2 gap-2" novalidate
+                                use:enhance={ffInquiry.enhance}>
                                 <input name="inq_name" maxlength="40" placeholder="השם שלכם (לא חובה)" aria-label="השם שלכם"
                                     class="rounded-xl border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-white placeholder-gray-400 focus:border-purple-500 focus:outline-none" />
                                 <input name="inq_phone" required inputmode="tel" dir="ltr" placeholder="טלפון לחזרה" aria-label="טלפון לחזרה"
@@ -479,6 +486,7 @@
                                 <!-- מלכודת לבוטים: מוסתר מבני אדם -->
                                 <input name="inq_website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
                                 <div class="sm:col-span-2 flex flex-wrap items-center gap-3">
+                                    <div class="w-full empty:hidden"><FormFeedback ff={ffInquiry} /></div>
                                     <button type="submit" disabled={inquiryBusy}
                                         class="rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-4 py-2 font-bold text-white transition-colors">
                                         {inquiryBusy ? 'שולח…' : 'שליחה'}

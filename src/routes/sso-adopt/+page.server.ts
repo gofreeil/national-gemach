@@ -24,7 +24,9 @@ export const actions: Actions = {
 		} catch (err) {
 			// הצלחה נזרקת כ-redirect של SvelteKit — מעבירים הלאה
 			if (isRedirect(err)) throw err;
-			// עוגייה מתה/חסרה — נשארים אורחים ביעד המקורי (sso_adopt_tried מונעת לולאה)
+			// עוגייה מתה/חסרה — נשארים אורחים ביעד המקורי (sso_adopt_tried מונעת לולאה).
+			// נרשם ביומן: כשל אמיתי (שרת) נראה מבחוץ בדיוק כמו עוגייה פגה.
+			console.warn('[sso-adopt] signIn failed, continuing as guest:', err instanceof Error ? err.message : err);
 			throw redirect(303, back);
 		}
 	}

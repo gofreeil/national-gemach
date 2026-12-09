@@ -114,32 +114,79 @@ export async function strapiGetAll<T = unknown>(
     return out;
 }
 
-export async function strapiPost<T = unknown>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(STRAPI_URL + path, {
-        method:  'POST',
-        headers: getHeaders(),
-        body:    JSON.stringify(body),
-    });
-    if (!res.ok) {
-        const text = await res.text();
-        if (isContentTypeError(res.status, text)) throw new StrapiContentTypeError(path, res.status);
-        throw new Error(`[Strapi] POST ${path} → ${res.status}: ${text}`);
+// ---- כתיבות: ניסיון חוזר אחד על 5xx + סיכום "מה נשלח" ביומן ----
+// למה: ערך שעובר את 255 התווים של עמודת string (או תקלה רגעית במאגר) מחזיר 500 גנרי,
+// והפריט כולו לא נשמר — וביומן לא היה אפשר לדעת מה נשלח. עכשיו כל כשל כתיבה נרשם עם
+// הסטטוס, גוף התשובה וסיכום הגוף (אורכי שדות בלבד, בלי תוכן אישי), ו-5xx מקבל ניסיון
+// חוזר אחד אחרי 1.5 שניות. 4xx לא מנסים שוב (הבקשה עצמה לא תקינה).
+const WRITE_RETRY_DELAY_MS = 1500;
+// שדות עם ערכים קבועים/טכניים (לא אישיים) — מותר להדפיס אותם ביומן כמו שהם
+const LOGGABLE_VALUES = new Set(['category', 'status1', 'status', 'color', 'type', 'kind']);
+
+function summarizeValue(key: string, v: unknown, depth: number): unknown {
+    if (v == null) return v;
+    if (typeof v === 'string') return LOGGABLE_VALUES.has(key) && v.length <= 40 ? v : v.length;
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'number') return /lat|lng|lon/i.test(key) ? '#' : v;
+    if (Array.isArray(v)) {
+        const chars = v.reduce<number>(
+            (n, x) => n + (typeof x === 'string' ? x.length : (JSON.stringify(x)?.length ?? 0)),
+            0,
+        );
+        return `${v.length} items / ${chars} chars`;
     }
-    return res.json() as Promise<T>;
+    if (typeof v === 'object') {
+        if (depth >= 2) return `{${Object.keys(v).length} keys}`;
+        return Object.fromEntries(
+            Object.entries(v).map(([k, x]) => [k, summarizeValue(k, x, depth + 1)]),
+        );
+    }
+    return typeof v;
 }
 
-export async function strapiPut<T = unknown>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(STRAPI_URL + path, {
-        method:  'PUT',
-        headers: getHeaders(),
-        body:    JSON.stringify(body),
-    });
-    if (!res.ok) {
+/** סיכום גוף כתיבה בטוח ליומן: גודל כולל, מפתחות ואורכי שדות — לא תוכן. */
+export function summarizePayload(body: unknown): string {
+    try {
+        const total = JSON.stringify(body)?.length ?? 0;
+        const data = body && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body;
+        return JSON.stringify({ bytes: total, fields: summarizeValue('', data, 0) });
+    } catch {
+        return '(unserializable)';
+    }
+}
+
+async function strapiWrite<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
+    const payload = JSON.stringify(body);
+    for (let attempt = 1; ; attempt++) {
+        let res: Response;
+        try {
+            res = await fetch(STRAPI_URL + path, { method, headers: getHeaders(), body: payload });
+        } catch (e) {
+            console.error(`[Strapi] ${method} ${path} → network error: ${e instanceof Error ? e.message : e} | sent: ${summarizePayload(body)}`);
+            throw e;
+        }
+        if (res.ok) return res.json() as Promise<T>;
+
         const text = await res.text();
         if (isContentTypeError(res.status, text)) throw new StrapiContentTypeError(path, res.status);
-        throw new Error(`[Strapi] PUT ${path} → ${res.status}: ${text}`);
+        const willRetry = res.status >= 500 && attempt === 1;
+        console.error(
+            `[Strapi] ${method} ${path} → ${res.status}${willRetry ? ' (retrying once)' : ''}: ${text.slice(0, 500)} | sent: ${summarizePayload(body)}`,
+        );
+        if (willRetry) {
+            await delay(WRITE_RETRY_DELAY_MS);
+            continue;
+        }
+        throw new Error(`[Strapi] ${method} ${path} → ${res.status}: ${text}`);
     }
-    return res.json() as Promise<T>;
+}
+
+export function strapiPost<T = unknown>(path: string, body: unknown): Promise<T> {
+    return strapiWrite<T>('POST', path, body);
+}
+
+export function strapiPut<T = unknown>(path: string, body: unknown): Promise<T> {
+    return strapiWrite<T>('PUT', path, body);
 }
 
 export async function strapiDelete<T = unknown>(path: string): Promise<T> {

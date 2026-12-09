@@ -54,7 +54,13 @@ export const actions: Actions = {
         const g = id ? await getGemachById(id) : null;
         if (!g || !hasValidCoords(g.lat, g.lng)) return fail(400, { error: 'אין עדיין מיקום לאשר — סמנו נקודה על המפה' });
         const now = new Date().toISOString();
-        await patchGemachGeo(g.id, { p: 'pin', ok: now, src: 'owner' });
+        try {
+            await patchGemachGeo(g.id, { p: 'pin', ok: now, src: 'owner' });
+        } catch (e) {
+            // לא נותנים לתקלת מאגר להפוך לדף שגיאה — הבעלים רואה הודעה וחוזר ללחוץ
+            console.error('[geo confirm] patchGemachGeo failed:', e);
+            return fail(503, { error: 'השמירה לא הצליחה (תקלה זמנית) — נסו שוב בעוד רגע' });
+        }
         return { saved: true };
     },
 
@@ -66,12 +72,18 @@ export const actions: Actions = {
         const pt = readPoint(fd);
         if (!pt) return fail(400, { error: 'סמנו נקודה על המפה (בתוך הארץ)' });
         const clip = (k: string) => String(fd.get(k) ?? '').trim().slice(0, 120);
-        const ok = await setGemachPin(id, {
-            ...pt,
-            neighborhood: clip('neighborhood'),
-            address: clip('address'),
-            src: 'owner',
-        });
+        let ok = false;
+        try {
+            ok = await setGemachPin(id, {
+                ...pt,
+                neighborhood: clip('neighborhood'),
+                address: clip('address'),
+                src: 'owner',
+            });
+        } catch (e) {
+            console.error('[geo save] setGemachPin failed:', e);
+            return fail(503, { error: 'השמירה לא הצליחה (תקלה זמנית) — מה שסימנתם במפה נשאר, נסו שוב בעוד רגע' });
+        }
         return ok ? { saved: true } : fail(400, { error: 'השמירה נכשלה — נסו שוב' });
     },
 
@@ -82,7 +94,13 @@ export const actions: Actions = {
         const fd = await request.formData();
         const q = String(fd.get('q') ?? '').trim().slice(0, 200);
         if (!q) return fail(400, { findError: 'כתבו כתובת לחיפוש' });
-        const hit = await geocodeAddress(q);
+        let hit: Awaited<ReturnType<typeof geocodeAddress>> = null;
+        try {
+            hit = await geocodeAddress(q);
+        } catch (e) {
+            console.warn('[geo find] geocodeAddress failed:', e instanceof Error ? e.message : e);
+            return fail(503, { findError: 'שירות החיפוש לא זמין כרגע — אפשר פשוט לגעת במקום הנכון במפה' });
+        }
         return hit ? { found: hit } : fail(404, { findError: 'לא מצאנו את הכתובת — אפשר פשוט לגעת במקום הנכון במפה' });
     },
 };

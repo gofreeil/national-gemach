@@ -2,13 +2,14 @@
 	import PasswordInput from '$lib/components/PasswordInput.svelte';
 	import { signIn } from '@auth/sveltekit/client';
 	import { enhance } from '$app/forms';
+	import FormFeedback from '$lib/components/FormFeedback.svelte';
+	import { createForgivingForm } from '$lib/forgivingForm.svelte';
 
 	let { data, form } = $props();
 
 	let name = $state('');
 	let email = $state('');
 	let password = $state('');
-	let loading = $state(false);
 	let oauthLoading = $state<'google' | 'facebook' | null>(null);
 
 	// welcome=new מפעיל את מסך "ברוכים המצטרפים" עם רשת האתרים
@@ -22,6 +23,40 @@
 			return '/?welcome=new';
 		}
 	}
+
+	// טופס סלחני (ראו $lib/forgivingForm.svelte): בדיקת חובה משלנו במקום בועת הדפדפן (שלא מוצגת
+	// בדפדפני-פנים של וואטסאפ/טלגרם), הודעה ליד הכפתור, וכפתור שלא נתקע גם כשהרשת נופלת.
+	let signInFailed = $state(false);
+	const ff = createForgivingForm({
+		check: () => {
+			signInFailed = false;
+			return password.length < 6 ? 'הסיסמה קצרה מדי — צריך לפחות 6 תווים' : null;
+		},
+		async handleResult(result) {
+			if (result.type !== 'success') return false;
+			// נרשם ב-Strapi המשותף — מתחברים אוטומטית.
+			// welcome=new מפעיל את מסך "ברוכים המצטרפים" עם רשת האתרים.
+			const dest = withWelcome(data.redirectTo || '/');
+			const res = await signIn('credentials', {
+				email: email.trim().toLowerCase(),
+				password,
+				redirect: false,
+				callbackUrl: dest
+			});
+			if (res?.error) {
+				// החשבון נוצר; רק הכניסה האוטומטית נכשלה — לא מבקשים להירשם שוב
+				signInFailed = true;
+				ff.fail(
+					res.code === 'service_unavailable'
+						? 'החשבון נוצר, אבל שרת ההתחברות לא זמין כרגע — נסו להתחבר בעוד רגע.'
+						: 'החשבון נוצר, אבל ההתחברות האוטומטית לא הצליחה — התחברו עם האימייל והסיסמה שהזנתם.'
+				);
+				return true;
+			}
+			window.location.href = dest;
+			return 'navigating';
+		}
+	});
 
 	// ב-Auth.js signIn של ספק OAuth הוא גם הרשמה וגם התחברות — אין צורך במסלול שרת נפרד
 	function oauth(provider: 'google' | 'facebook') {
@@ -40,19 +75,13 @@
 			<p class="mt-1 text-sm text-gray-400">הצטרפו למערכת המאוחדת של יוצאים לחירות</p>
 		</div>
 
-		{#if form?.error}
-			<div class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400">
-				{form.error}
-			</div>
-		{/if}
-
 		<!-- הרשמה מהירה עם ספק חיצוני — אותם כפתורים כמו בדף ההתחברות -->
 		{#if data.oauth?.google || data.oauth?.facebook}
 			{#if data.oauth?.google}
 			<button
 				type="button"
 				onclick={() => oauth('google')}
-				disabled={loading || oauthLoading !== null}
+				disabled={ff.busy || oauthLoading !== null}
 				class="mb-3 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3 font-bold text-gray-900 transition hover:bg-gray-50 disabled:opacity-60"
 			>
 				<svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -69,7 +98,7 @@
 			<button
 				type="button"
 				onclick={() => oauth('facebook')}
-				disabled={loading || oauthLoading !== null}
+				disabled={ff.busy || oauthLoading !== null}
 				class="flex w-full items-center justify-center gap-3 rounded-2xl bg-[#1877F2] px-4 py-3 font-bold text-white transition hover:bg-[#166FE5] disabled:opacity-60"
 			>
 				<svg class="h-5 w-5" fill="white" viewBox="0 0 24 24" aria-hidden="true">
@@ -88,35 +117,30 @@
 
 		<form
 			method="POST"
-			use:enhance={() => {
-				loading = true;
-				return async ({ result, update }) => {
-					if (result.type === 'success') {
-						// נרשם ב-Strapi המשותף — מתחברים אוטומטית.
-						// welcome=new מפעיל את מסך "ברוכים המצטרפים" עם רשת האתרים.
-						const dest = withWelcome(data.redirectTo || '/');
-						await signIn('credentials', {
-							email: email.trim().toLowerCase(),
-							password,
-							callbackUrl: dest
-						});
-					} else {
-						loading = false;
-						await update();
-					}
-				};
-			}}
+			novalidate
+			use:enhance={ff.enhance}
 			class="space-y-4"
 		>
 			<input name="name" bind:value={name} placeholder="שם מלא"
 				class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
-			<input name="email" type="email" required bind:value={email} placeholder="אימייל" autocomplete="email"
+			<input name="email" type="email" required data-label="אימייל" bind:value={email} placeholder="אימייל" autocomplete="email"
 				class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
-			<PasswordInput name="password" required bind:value={password} placeholder="צור סיסמה (לפחות 6 תווים)" autocomplete="new-password"
+			<PasswordInput name="password" required data-label="סיסמה" bind:value={password} placeholder="צור סיסמה (לפחות 6 תווים)" autocomplete="new-password"
 				class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
-			<button type="submit" disabled={loading}
+			<!-- המשוב ליד הכפתור ובטווח הראייה — לא בראש הדף, שם הוא נגלל מחוץ למסך -->
+			<FormFeedback {ff} error={form?.error}>
+				{#if signInFailed || (form?.emailTaken && !ff.message)}
+					<span class="mt-2 block">
+						<a href="/login?redirect={encodeURIComponent(data.redirectTo || '/')}" class="font-black text-white underline">להתחברות</a>
+						{#if !signInFailed}
+							· <a href="/forgot-password?email={encodeURIComponent(email.trim())}" class="font-black text-white underline">שכחתי סיסמה</a>
+						{/if}
+					</span>
+				{/if}
+			</FormFeedback>
+			<button type="submit" disabled={ff.busy}
 				class="w-full rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-3.5 font-bold text-white transition hover:from-blue-500 hover:to-purple-500 disabled:opacity-60">
-				{loading ? 'נרשם...' : 'הרשמה'}
+				{ff.busy ? 'נרשם...' : 'הרשמה'}
 			</button>
 		</form>
 

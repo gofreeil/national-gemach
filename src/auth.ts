@@ -2,8 +2,11 @@ import { SvelteKitAuth } from '@auth/sveltekit';
 import Google from '@auth/sveltekit/providers/google';
 import Facebook from '@auth/sveltekit/providers/facebook';
 import Credentials from '@auth/sveltekit/providers/credentials';
+// CredentialsSignin: שגיאה שהלקוח מקבל עם code מותאם (signIn עם redirect:false מחזיר אותו)
+import { CredentialsSignin } from '@auth/core/errors';
 import type { Handle } from '@sveltejs/kit';
 import {
+	StrapiAuthError,
 	strapiLogin,
 	getStrapiMe,
 	getOrCreateStrapiJwt,
@@ -32,6 +35,12 @@ const noOpAction = async (): Promise<never> => {
 };
 
 // ספקי OAuth נטענים רק אם הוגדרו (אחרת Auth.js זורק על clientId ריק)
+// ה-Strapi המשותף לא ענה (5xx / רשת) — לא "סיסמה שגויה". הדף מציג הודעה אחרת ("נסו שוב בעוד רגע").
+// ה-code נכנס לכתובת ההפניה, לכן אין בו שום פרט רגיש.
+class LoginServiceUnavailable extends CredentialsSignin {
+	code = 'service_unavailable';
+}
+
 const providers = [
 	Credentials({
 		id: 'credentials',
@@ -49,8 +58,12 @@ const providers = [
 					phone: user.phone ?? '',
 					strapiJwt: jwt
 				} as { id: string; name: string; email: string; phone: string; strapiJwt: string };
-			} catch {
-				return null;
+			} catch (e) {
+				// סיסמה/אימייל שגויים (4xx) → null = "אימייל או סיסמה שגויים". תקלת שרת/רשת → שגיאה נפרדת,
+				// אחרת משתמש עם סיסמה נכונה מקבל "סיסמה שגויה" בזמן שהשרת למטה, ומתחיל לאפס סיסמאות.
+				if (e instanceof StrapiAuthError && !e.isOutage) return null;
+				console.error('[auth] credentials login unavailable:', e instanceof Error ? e.message : e);
+				throw new LoginServiceUnavailable();
 			}
 		}
 	}),

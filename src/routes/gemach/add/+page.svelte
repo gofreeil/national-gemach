@@ -6,16 +6,22 @@
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import { formDraft } from '$lib/formDraft';
 	import { createGemachDraft } from '$lib/gemachDraft.svelte';
+	import { createForgivingForm } from '$lib/forgivingForm.svelte';
+	import FormFeedback from '$lib/components/FormFeedback.svelte';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	let saving = $state(false);
 
 	// ----- טיוטה אוטומטית -----
 	// מילוי הטופס הזה לוקח דקות ארוכות; יציאה לדף אחר, רענון או סגירת כרטיסייה
 	// לא ימחקו אותו. השמירה רצה תוך כדי הקלדה (ראה $lib/formDraft) והשחזור כאן.
 	// אם חזרנו משמירה שנכשלה — הערכים שהשרת החזיר טריים יותר מהטיוטה.
 	const draft = createGemachDraft('gemach-add', { skip: () => !!form?.values });
+
+	// טופס סלחני: בדיקת חובה משלנו + משוב ליד הכפתור + כפתור שלא נתקע (ראו $lib/forgivingForm.svelte).
+	// נשמר בשרת — הטיוטה המקומית סיימה את תפקידה; מנקים לפני update() כי הוא זה שמנווט
+	// הלאה ומפרק את הטופס.
+	const ff = createForgivingForm({ onSaved: () => draft.saved() });
 
 	// אם השמירה נכשלה — נזרע מהערכים שהוזנו; אחרת מהטיוטה השמורה; ואחרת טופס
 	// ריק, פרט לקטגוריה שהגיעה בכתובת (?category=) כשההוספה נפתחה מתוך סינון
@@ -65,15 +71,6 @@
 		{/if}
 	</div>
 
-	{#if form?.error}
-		<div class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-			{form.error}
-			{#if form && "existingId" in form && form.existingId}
-				<a href="/gemach/{form.existingId}" class="mr-1 font-bold text-blue-300 underline">לכרטיס הקיים</a>
-			{/if}
-		</div>
-	{/if}
-
 	{#if draft.restored}
 		<DraftRestoredNotice onDiscard={() => draft.discard()} label='טופס הגמ"ח' />
 	{/if}
@@ -81,32 +78,29 @@
 	<form
 		method="POST"
 		action="?/create"
+		novalidate
 		use:formDraft={draft.options}
-		use:enhance={({ cancel }) => {
-			// שליחה כבר בדרך (Enter בשדה, לחיצה חוזרת) — לא שולחים שוב
-			if (saving) return cancel();
-			saving = true;
-			return async ({ result, update }) => {
-				// נשמר בשרת — הטיוטה המקומית סיימה את תפקידה. מנקים לפני
-				// update() כי הוא זה שמנווט הלאה ומפרק את הטופס.
-				if (result.type === 'redirect' || result.type === 'success') draft.saved();
-				await update();
-				saving = false;
-			};
-		}}
+		use:enhance={ff.enhance}
 		class="rounded-2xl border border-[#3b5794] bg-[#16264d] p-5 md:p-6"
 	>
 		{#key initial}
 			<GemachFormFields gemach={initial} categories={data.categories} cities={data.cities} admin={false} />
 		{/key}
 
+		<!-- המשוב ליד הכפתור ובטווח הראייה — לא בראש הדף, שם הוא נגלל מחוץ למסך -->
+		<FormFeedback {ff} error={form?.error}>
+			{#if !ff.message && form && 'existingId' in form && form.existingId}
+				<a href="/gemach/{form.existingId}" class="mr-1 font-bold text-blue-300 underline">לכרטיס הקיים</a>
+			{/if}
+		</FormFeedback>
+
 		<div class="flex flex-wrap items-center gap-3 mt-6 pt-5 border-t border-[#3b5794]">
 			<button
 				type="submit"
-				disabled={saving}
+				disabled={ff.busy}
 				class="rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3 font-bold text-white transition hover:opacity-90 disabled:opacity-60"
 			>
-				{#if saving}
+				{#if ff.busy}
 					{data.loggedIn ? 'מפרסם...' : 'שומר...'}
 				{:else}
 					{data.loggedIn ? 'פרסם גמ"ח' : 'שמירה והמשך'}
