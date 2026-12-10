@@ -22,7 +22,7 @@
   var MIN = 15, WORDS = 3;
   var ATTRS = ['data-tooltip', 'data-tip', 'data-original-title', 'title'];
   var SEL = '[title], [data-tooltip], [data-tip], [data-original-title], button[aria-label], a[aria-label], [role=button][aria-label]';
-  var SKIP = '[data-notip], .gTipI, #gTipBubble, iframe, svg, option, video, audio, .badge, .label, .benefit-cta';
+  var SKIP = 'header, .header, [data-notip], .gTipI, #gTipBubble, iframe, svg, option, video, audio, .badge, .label, .benefit-cta';
   var CSS =
     '.gTipI { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 18px; height: 18px; ' +
     'margin: 0 4px; padding: 0; font: 700 12px/1 Arial, sans-serif; color: #fff; background: #2f80ed; border: 0; ' +
