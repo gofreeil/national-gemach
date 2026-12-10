@@ -71,6 +71,15 @@
     });
 
     const g = $derived(data.state === 'ok' ? data.gemach : null);
+    // bind ולא defaultValue: ב-SSR של Svelte 5.55 defaultValue לא מרונדר והשדות היו ריקים עד ההידרציה.
+    // שני שלבים: הערך מהשרת כמחרוזת, ואז עותק שאפשר לכתוב אליו. רענון נתונים (invalidateAll אחרי
+    // חיפוש או שמירה) שלא שינה את הערך לא מוחק את מה שהוקלד; ערך חדש מהשרת מחליף אותו.
+    const dbFindQ = $derived(g ? [g.address, g.city].filter(Boolean).join(', ') : '');
+    const dbAddr = $derived(g?.address ?? '');
+    const dbHood = $derived(g?.neighborhood ?? '');
+    let findQ = $derived(dbFindQ);
+    let addrValue = $derived(dbAddr);
+    let hoodValue = $derived(dbHood);
 </script>
 
 <svelte:head>
@@ -113,7 +122,7 @@
             <form method="POST" action="?/find" class="flex gap-2"
                 use:enhance={ff.enhance}>
                 <input name="q" placeholder="חיפוש כתובת, למשל: הרצל 5, {g.city || 'ירושלים'}"
-                    defaultValue={[g.address, g.city].filter(Boolean).join(', ')}
+                    bind:value={findQ}
                     class="flex-1 min-w-0 rounded-xl border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
                 <button disabled={busy} class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">🔍 חפש</button>
             </form>
@@ -129,12 +138,12 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label class="block">
                     <span class="block text-[11px] text-gray-300 mb-0.5">רחוב ומספר</span>
-                    <input form="geo-save" name="address" defaultValue={g.address} oninput={() => (moved = moved || !!point)}
+                    <input form="geo-save" name="address" bind:value={addrValue} oninput={() => (moved = moved || !!point)}
                         class="w-full rounded-lg border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none" />
                 </label>
                 <label class="block">
                     <span class="block text-[11px] text-gray-300 mb-0.5">שכונה</span>
-                    <input form="geo-save" name="neighborhood" defaultValue={g.neighborhood} oninput={() => (moved = moved || !!point)}
+                    <input form="geo-save" name="neighborhood" bind:value={hoodValue} oninput={() => (moved = moved || !!point)}
                         class="w-full rounded-lg border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none" />
                 </label>
             </div>

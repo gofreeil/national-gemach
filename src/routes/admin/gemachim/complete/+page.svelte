@@ -5,6 +5,15 @@
     import { tick, onMount } from 'svelte';
 
     let { data, form } = $props();
+    // חיפוש: bind ולא value={data.q} (ההקלדה נדרסת) ולא defaultValue (לא מרונדר ב-SSR של Svelte 5.55).
+    // שני שלבים: q מהכתובת כמחרוזת, ואז עותק שאפשר לכתוב אליו. טעינה מחדש של הנתונים
+    // (invalidateAll אחרי פעולה בעמוד) שלא שינתה את q לא מוחקת את מה שהוקלד.
+    const urlQ = $derived(data.q ?? '');
+    let searchQ = $derived(urlQ);
+    // שדות בכל שורה: מה שהוקלד נשמר כאן לפי מזהה; עד שמקלידים מוצג הערך מהשרת
+    let rowEdits = $state<Record<string, Record<string, string>>>({});
+    const rowVal = (id: string, k: string, fallback: string | null | undefined) => rowEdits[id]?.[k] ?? fallback ?? '';
+    const setRow = (id: string, k: string, v: string) => (rowEdits[id] = { ...(rowEdits[id] ?? {}), [k]: v });
 
     // ---- "העבר לסוף הרשימה" — דחיית גמ"חים שאין מה לעשות איתם כרגע ----
     // נשמר ב-localStorage (ולא בשרת) כדי שהסדר ישרוד רענון ושמירות; הדחייה
@@ -206,10 +215,8 @@
 
     <!-- חיפוש + סינון -->
     <form method="GET" class="flex flex-wrap gap-2">
-        {#key data.q}
-        <input name="q" defaultValue={data.q} placeholder="חיפוש לפי שם, עיר, שכונה או כתובת..."
+        <input name="q" bind:value={searchQ} placeholder="חיפוש לפי שם, עיר, שכונה או כתובת..."
             class="flex-1 min-w-[200px] rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
-        {/key}
         {#if data.onlyMissing}<input type="hidden" name="missing" value="1" />{/if}
         <button class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-5 py-2.5 text-sm font-bold text-white transition-colors">חפש</button>
         <a href={data.onlyMissing ? `/admin/gemachim/complete${data.q ? `?q=${encodeURIComponent(data.q)}` : ''}` : `/admin/gemachim/complete?missing=1${data.q ? `&q=${encodeURIComponent(data.q)}` : ''}`}
@@ -229,7 +236,13 @@
         <div class="space-y-2">
             {#each orderedItems as g (g.id)}
                 {@const saved = f?.success && f?.id === g.id}
-                <form method="POST" action="?/save" use:enhance
+                <form method="POST" action="?/save"
+                    use:enhance={() => async ({ result, update }) => {
+                        // בלי איפוס: השדות קשורים (bind) ואיפוס הטופס היה מרוקן אותם.
+                        // אחרי שמירה מוצג מה שנשמר בשרת; בשורות אחרות מה שהוקלד נשאר.
+                        await update({ reset: false });
+                        if (result.type === 'success') delete rowEdits[g.id];
+                    }}
                     class="card p-3 md:p-4">
                     <input type="hidden" name="id" value={g.id} />
                     <div class="flex items-start gap-3">
@@ -256,17 +269,17 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div>
                                     <label class="block text-[11px] text-gray-400 mb-0.5" for="city-{g.id}">עיר <span class="text-red-400">*</span></label>
-                                    <input id="city-{g.id}" name="city" defaultValue={g.city ?? ''} list="complete-cities"
+                                    <input id="city-{g.id}" name="city" bind:value={() => rowVal(g.id, 'city', g.city), (v) => setRow(g.id, 'city', v)} list="complete-cities"
                                         class="w-full rounded-lg border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none" />
                                 </div>
                                 <div>
                                     <label class="block text-[11px] text-gray-400 mb-0.5" for="hood-{g.id}">שכונה</label>
-                                    <input id="hood-{g.id}" name="neighborhood" defaultValue={g.neighborhood ?? ''}
+                                    <input id="hood-{g.id}" name="neighborhood" bind:value={() => rowVal(g.id, 'neighborhood', g.neighborhood), (v) => setRow(g.id, 'neighborhood', v)}
                                         class="w-full rounded-lg border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none" />
                                 </div>
                                 <div>
                                     <label class="block text-[11px] text-gray-400 mb-0.5" for="addr-{g.id}">כתובת (רחוב ומספר)</label>
-                                    <input id="addr-{g.id}" name="address" defaultValue={g.address ?? ''}
+                                    <input id="addr-{g.id}" name="address" bind:value={() => rowVal(g.id, 'address', g.address), (v) => setRow(g.id, 'address', v)}
                                         class="w-full rounded-lg border border-[#3b5794] bg-[#1e293b] px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none" />
                                 </div>
                             </div>

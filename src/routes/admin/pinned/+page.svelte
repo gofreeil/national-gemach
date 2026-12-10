@@ -3,6 +3,11 @@
     import GemachAvatar from '$lib/components/GemachAvatar.svelte';
 
     let { data, form } = $props();
+    // חיפוש: bind ולא value={data.q} (ההקלדה נדרסת) ולא defaultValue (לא מרונדר ב-SSR של Svelte 5.55).
+    // שני שלבים: q מהכתובת כמחרוזת, ואז עותק שאפשר לכתוב אליו. טעינה מחדש של הנתונים
+    // (invalidateAll אחרי פעולה בעמוד) שלא שינתה את q לא מוחקת את מה שהוקלד.
+    const urlQ = $derived(data.q ?? '');
+    let searchQ = $derived(urlQ);
 
     function catLabel(key: string) {
         return data.categories.find(c => c.key === key)?.label ?? key;
@@ -81,10 +86,8 @@
     <div class="card p-4 space-y-3">
         <h3 class="font-bold text-white">➕ נעיצת גמ"ח</h3>
         <form method="GET" class="flex gap-2">
-            {#key data.q}
-            <input name="q" defaultValue={data.q} placeholder="חיפוש לפי שם, עיר, טלפון או תג..."
+            <input name="q" bind:value={searchQ} placeholder="חיפוש לפי שם, עיר, טלפון או תג..."
                 class="flex-1 rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
-            {/key}
             <button class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-5 py-2.5 text-sm font-bold text-white transition-colors">חפש</button>
             {#if data.q}
                 <a href="/admin/pinned" class="rounded-xl bg-red-900/30 border border-red-500/30 text-red-300 px-4 py-2.5 text-sm hover:bg-red-900/50 transition-colors flex items-center">נקה ✕</a>

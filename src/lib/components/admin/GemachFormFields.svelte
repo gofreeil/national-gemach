@@ -22,6 +22,27 @@
         admin?: boolean;
     } = $props();
 
+    // ערכים התחלתיים של השדות: משתנים שאפשר לכתוב אליהם (bind), לא value={…} ולא defaultValue.
+    // value={…} בלי bind נדרס בכל ריצה של אפקט התבנית אחרי הידרציה (מה שהוקלד/סומן נמחק),
+    // ו-defaultValue/defaultChecked לא מרונדרים ב-SSR של Svelte 5.55 (השדה מגיע ריק עד ההידרציה).
+    // $derived שנכתב: שינוי של המשתמש נשמר, וערך חדש מהשרת מחליף אותו.
+    let vName = $derived(gemach?.name ?? '');
+    let vIcon = $derived(gemach?.icon ?? '');
+    let vCity = $derived(gemach?.city ?? '');
+    let vNeighborhood = $derived(gemach?.neighborhood ?? '');
+    let vAddress = $derived(gemach?.address ?? '');
+    let vFloor = $derived(gemach?.floor ?? '');
+    let vApartment = $derived(gemach?.apartment ?? '');
+    let vArrival = $derived(gemach?.arrivalNotes ?? '');
+    let vPhone = $derived(gemach?.phone ?? '');
+    let vContact = $derived(gemach?.contact ?? '');
+    let vPhone2 = $derived(gemach?.phone2 ?? '');
+    let vContact2 = $derived(gemach?.contact2 ?? '');
+    let vNotes = $derived(gemach?.notes ?? '');
+    let vMapLogo = $derived(gemach?.mapLogo === 'requested');
+    let vNotify = $derived(gemach?.notifyInquiries ?? false);
+    let vHide = $derived((gemach?.hideAddress ?? false) ? 'true' : 'false');
+
     let tags = $state<string[]>(gemach?.tags ? [...gemach.tags] : []);
 
     // ---- איש קשר וטלפון נוספים ----
@@ -284,7 +305,7 @@
     <!-- שם -->
     <div class="md:col-span-2">
         <label for="f-name" class="block text-sm font-bold text-gray-300 mb-1">שם הגמ"ח <span class="text-red-400">*</span></label>
-        <input id="f-name" name="name" required defaultValue={gemach?.name ?? ''}
+        <input id="f-name" name="name" required bind:value={vName}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder='לדוגמה: גמ"ח ציוד רפואי ירושלים' />
     </div>
@@ -387,7 +408,7 @@
     <div class="md:col-span-2 flex flex-wrap items-stretch gap-3">
         <div class="flex items-center gap-2">
             <label for="f-icon" class="text-sm font-bold text-gray-300 whitespace-nowrap">אייקון</label>
-            <input id="f-icon" name="icon" defaultValue={gemach?.icon ?? ''} maxlength="4"
+            <input id="f-icon" name="icon" bind:value={vIcon} maxlength="4"
                 class="w-16 rounded-xl border border-[#3b5794] bg-[#1e293b] px-2 py-2 text-center text-lg text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
                 placeholder="🤝" />
         </div>
@@ -411,7 +432,7 @@
             </div>
         {:else}
             <label class="flex flex-1 min-w-[220px] cursor-pointer items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-950/30 px-3 py-2 select-none">
-                <input type="checkbox" name="map_logo" value="requested" defaultChecked={gemach?.mapLogo === 'requested'}
+                <input type="checkbox" name="map_logo" value="requested" bind:checked={vMapLogo}
                     class="h-4 w-4 accent-amber-500" />
                 <span class="text-sm leading-snug">
                     <span class="font-bold text-amber-200">🗺️ שדרוג: הלוגו שלך על המפה — 50 ₪ לחודש</span>
@@ -539,7 +560,7 @@
     <!-- עיר -->
     <div>
         <label for="f-city" class="block text-sm font-bold text-gray-300 mb-1">עיר <span class="text-red-400">*</span></label>
-        <input id="f-city" name="city" required list="cities-list" maxlength={STRING_MAX} defaultValue={gemach?.city ?? ''}
+        <input id="f-city" name="city" required list="cities-list" maxlength={STRING_MAX} bind:value={vCity}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="לדוגמה: ירושלים" />
         <datalist id="cities-list">
@@ -552,7 +573,7 @@
     <!-- שכונה -->
     <div>
         <label for="f-neighborhood" class="block text-sm font-bold text-gray-300 mb-1">שכונה</label>
-        <input id="f-neighborhood" name="neighborhood" maxlength={STRING_MAX} defaultValue={gemach?.neighborhood ?? ''}
+        <input id="f-neighborhood" name="neighborhood" maxlength={STRING_MAX} bind:value={vNeighborhood}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="לדוגמה: קרית משה" />
     </div>
@@ -560,19 +581,19 @@
     <!-- כתובת -->
     <div>
         <label for="f-address" class="block text-sm font-bold text-gray-300 mb-1">כתובת</label>
-        <input id="f-address" name="address" maxlength={STRING_MAX} defaultValue={gemach?.address ?? ''}
+        <input id="f-address" name="address" maxlength={STRING_MAX} bind:value={vAddress}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="רחוב ומספר" />
         <!-- רוב הגמ"חים פועלים מדירה פרטית — יש בעלים שלא רוצים את הכתובת באינטרנט.
              הכתובת נשמרת (לעריכה ולניווט בטלפון) אבל לא מתפרסמת; ראו hideAddress. -->
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-300">
             <label class="flex items-center gap-2 cursor-pointer select-none">
-                <input name="hide_address" type="radio" value="false" defaultChecked={!(gemach?.hideAddress ?? false)}
+                <input name="hide_address" type="radio" value="false" bind:group={vHide}
                     class="h-4 w-4 accent-purple-500" />
                 <span>חשוף לעיני כל</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer select-none">
-                <input name="hide_address" type="radio" value="true" defaultChecked={gemach?.hideAddress ?? false}
+                <input name="hide_address" type="radio" value="true" bind:group={vHide}
                     class="h-4 w-4 accent-purple-500" />
                 <span>שמור במערכת בלבד (לצורך סינון עיר ושכונה)</span>
             </label>
@@ -583,13 +604,13 @@
     <div class="grid grid-cols-2 gap-3">
         <div>
             <label for="f-floor" class="block text-sm font-bold text-gray-300 mb-1">קומה</label>
-            <input id="f-floor" name="floor" defaultValue={gemach?.floor ?? ''}
+            <input id="f-floor" name="floor" bind:value={vFloor}
                 class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
                 placeholder="לדוגמה: 3" />
         </div>
         <div>
             <label for="f-apartment" class="block text-sm font-bold text-gray-300 mb-1">מספר דירה</label>
-            <input id="f-apartment" name="apartment" defaultValue={gemach?.apartment ?? ''}
+            <input id="f-apartment" name="apartment" bind:value={vApartment}
                 class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
                 placeholder="לדוגמה: 5" />
         </div>
@@ -598,7 +619,7 @@
     <!-- הוראות הגעה -->
     <div class="md:col-span-2">
         <label for="f-arrival" class="block text-sm font-bold text-gray-300 mb-1">הוראות הגעה</label>
-        <input id="f-arrival" name="arrival_notes" defaultValue={gemach?.arrivalNotes ?? ''}
+        <input id="f-arrival" name="arrival_notes" bind:value={vArrival}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="כניסה מהחצר האחורית, קוד בשער, חניה ברחוב הסמוך..." />
     </div>
@@ -606,12 +627,12 @@
     <!-- טלפון -->
     <div>
         <label for="f-phone" class="block text-sm font-bold text-gray-300 mb-1">טלפון</label>
-        <input id="f-phone" name="phone" maxlength={STRING_MAX} defaultValue={gemach?.phone ?? ''} inputmode="tel" dir="ltr"
+        <input id="f-phone" name="phone" maxlength={STRING_MAX} bind:value={vPhone} inputmode="tel" dir="ltr"
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none text-right"
             placeholder="לדוגמה: 02-5001234" />
         <!-- פניות מהאתר ב-SMS — רק למי שבחר; נשלחות לנייד שבכרטיס (ראו inquiry.ts) -->
         <label class="mt-2 flex items-start gap-2 cursor-pointer select-none text-sm text-gray-300">
-            <input name="notify_inquiries" type="checkbox" value="true" defaultChecked={gemach?.notifyInquiries ?? false}
+            <input name="notify_inquiries" type="checkbox" value="true" bind:checked={vNotify}
                 class="mt-0.5 h-4 w-4 accent-purple-500" />
             <span>לקבל התראות ב-SMS כשמישהו שולח הודעה לגמ"ח מהאתר <span class="text-gray-400">(לנייד שבכרטיס)</span></span>
         </label>
@@ -620,7 +641,7 @@
     <!-- איש קשר -->
     <div>
         <label for="f-contact" class="block text-sm font-bold text-gray-300 mb-1">איש קשר</label>
-        <input id="f-contact" name="contact" maxlength={STRING_MAX} defaultValue={gemach?.contact ?? ''}
+        <input id="f-contact" name="contact" maxlength={STRING_MAX} bind:value={vContact}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="שם האחראי/ת על הגמ&quot;ח" />
     </div>
@@ -629,13 +650,13 @@
     {#if showSecondContact || hasSecondContact}
         <div>
             <label for="f-phone2" class="block text-sm font-bold text-gray-300 mb-1">טלפון נוסף</label>
-            <input id="f-phone2" name="phone2" defaultValue={gemach?.phone2 ?? ''} inputmode="tel" dir="ltr"
+            <input id="f-phone2" name="phone2" bind:value={vPhone2} inputmode="tel" dir="ltr"
                 class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none text-right"
                 placeholder="לדוגמה: 050-1234567" />
         </div>
         <div>
             <label for="f-contact2" class="block text-sm font-bold text-gray-300 mb-1">איש קשר נוסף</label>
-            <input id="f-contact2" name="contact2" defaultValue={gemach?.contact2 ?? ''}
+            <input id="f-contact2" name="contact2" bind:value={vContact2}
                 class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
                 placeholder="שם נוסף לפנייה" />
         </div>
@@ -732,7 +753,7 @@
     <!-- הערות -->
     <div class="md:col-span-2">
         <label for="f-notes" class="block text-sm font-bold text-gray-300 mb-1">הערות (מוצג בקטן)</label>
-        <input id="f-notes" name="notes" defaultValue={gemach?.notes ?? ''}
+        <input id="f-notes" name="notes" bind:value={vNotes}
             class="w-full rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none"
             placeholder="הערה קצרה" />
     </div>

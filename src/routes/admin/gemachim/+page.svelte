@@ -5,6 +5,11 @@
     import VerifiedStamp from '$lib/components/VerifiedStamp.svelte';
 
     let { data } = $props();
+    // חיפוש: bind ולא value={data.q} (ההקלדה נדרסת) ולא defaultValue (לא מרונדר ב-SSR של Svelte 5.55).
+    // שני שלבים: q מהכתובת כמחרוזת, ואז עותק שאפשר לכתוב אליו. טעינה מחדש של הנתונים
+    // (invalidateAll אחרי פעולה בעמוד) שלא שינתה את q לא מוחקת את מה שהוקלד.
+    const urlQ = $derived(data.q ?? '');
+    let searchQ = $derived(urlQ);
 
     const flash = $derived($page.url.searchParams.get('flash'));
     const flashText: Record<string, string> = {
@@ -45,10 +50,8 @@
 
     <!-- חיפוש -->
     <form method="GET" class="flex gap-2">
-        {#key data.q}
-        <input name="q" defaultValue={data.q} placeholder="חיפוש לפי שם, עיר, טלפון או תג..."
+        <input name="q" bind:value={searchQ} placeholder="חיפוש לפי שם, עיר, טלפון או תג..."
             class="flex-1 rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
-        {/key}
         <button class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-5 py-2.5 text-sm font-bold text-white transition-colors">חפש</button>
         {#if data.q}
             <a href="/admin/gemachim" class="rounded-xl bg-red-900/30 border border-red-500/30 text-red-300 px-4 py-2.5 text-sm hover:bg-red-900/50 transition-colors flex items-center">נקה ✕</a>
