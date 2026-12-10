@@ -206,8 +206,10 @@
 
     <!-- חיפוש + סינון -->
     <form method="GET" class="flex flex-wrap gap-2">
-        <input name="q" value={data.q} placeholder="חיפוש לפי שם, עיר, שכונה או כתובת..."
+        {#key data.q}
+        <input name="q" defaultValue={data.q} placeholder="חיפוש לפי שם, עיר, שכונה או כתובת..."
             class="flex-1 min-w-[200px] rounded-xl border border-[#3b5794] bg-[#1e293b] px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none" />
+        {/key}
         {#if data.onlyMissing}<input type="hidden" name="missing" value="1" />{/if}
         <button class="rounded-xl bg-[#1c2f5a] hover:bg-[#2a4379] px-5 py-2.5 text-sm font-bold text-white transition-colors">חפש</button>
         <a href={data.onlyMissing ? `/admin/gemachim/complete${data.q ? `?q=${encodeURIComponent(data.q)}` : ''}` : `/admin/gemachim/complete?missing=1${data.q ? `&q=${encodeURIComponent(data.q)}` : ''}`}
