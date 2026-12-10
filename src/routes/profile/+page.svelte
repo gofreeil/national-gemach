@@ -18,6 +18,11 @@
 	}
 
 	let { data, form } = $props();
+	// טלפון בטופס שליחת הקוד: bind ולא defaultValue (ב-SSR של Svelte 5.55 defaultValue לא מרונדר,
+	// ואחרי כשל בלי JS המספר חזר ריק). נזרע פעם אחת ממה שהשרת החזיר, ולא $derived מ-form:
+	// תוצאה של טופס אחר בעמוד (בלי phoneValue) הייתה מוחקת את מה שהוקלד.
+	// svelte-ignore state_referenced_locally
+	let phoneInput = $state(form?.phoneValue ?? '');
 
 	// תצוגה מקדימה של הפרסומת כפי שהיא מוצגת בטור (כמו במסך הניהול):
 	// ריחוף על הכותרת ב"הפרסומות שלי" (דסקטופ) = הכרטיס צף לידה
@@ -148,7 +153,7 @@
 				<form method="POST" action="?/sendPhoneCode" class="mt-2.5 flex flex-wrap items-center gap-2" novalidate
 					use:enhance={ffPhone.enhance}>
 					<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required data-label="מספר נייד"
-						defaultValue={form?.phoneValue ?? ''}
+						bind:value={phoneInput}
 						placeholder="050-1234567" dir="ltr"
 						class="w-44 rounded-xl border border-amber-500/30 bg-[#0f1c3d] px-3 py-2 text-center text-sm font-bold text-white placeholder:text-gray-500 focus:border-amber-400 focus:outline-none" />
 					<button type="submit" disabled={phoneBusy}
