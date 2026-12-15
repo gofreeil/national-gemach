@@ -32,6 +32,16 @@
     let strip = $derived(adGradientPaint(ad.gradient, 'r'));
 </script>
 
+{#if st.readyMade}
+<!-- פרסומת מוכנה: התמונה לבדה ביחס 3:10, כמו בטור (RightAdBanner) -->
+<div class="relative aspect-[3/10] w-36 overflow-hidden rounded-lg bg-gray-900 shadow-lg">
+    {#if ad.mainImage}
+        <img src={ad.mainImage} alt={ad.title}
+             loading="lazy" decoding="async"
+             class="h-full w-full object-contain" />
+    {/if}
+</div>
+{:else}
 <div class="block w-36 overflow-hidden rounded-lg shadow-lg relative bg-gray-900"
      style={adStyleVars(st)}>
     <div class="relative overflow-hidden w-full aspect-[144/450]" use:logoClearance={ad}>
@@ -68,6 +78,7 @@
         </div>
     {/if}
 </div>
+{/if}
 
 <style>
     /* עותק מדויק של שכבות הכרטיס ב-RightAdBanner — כדי שהתצוגה

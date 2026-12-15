@@ -96,6 +96,8 @@
             mobSubY: st?.mobSubY ?? 0,
             mobCtaX: st?.mobCtaX ?? 0,
             mobCtaY: st?.mobCtaY ?? 0,
+            // פרסומת מוכנה נפתחת בבונה במצב "יש לי פרסומת מוכנה"
+            readyMade: st?.readyMade === true,
             hoverText: ad.hoverText ?? '',
             cta: ad.cta ?? '',
             gradient: ad.gradient ?? '',

@@ -100,6 +100,25 @@
                 {@const cornerSide = logoCornerSide(st, Boolean(ad.logo))}
                 {@const band = adGradientPaint(ad.gradient, 'br')}
                 {@const strip = adGradientPaint(ad.gradient, 'r')}
+                {#if st.readyMade}
+                <!-- פרסומת מוכנה: התמונה שהמפרסם עיצב בעצמו, כמו שהיא. 3:10 =
+                     ‏144×480, המידות שהבילדר מבקש (READY_MADE_DESKTOP). contain:
+                     קובץ ביחס אחר מקבל פסים כהים ולא נחתך לו הטקסט. -->
+                <a
+                    href="/ads/{ad.id}"
+                    onclick={() => trackAdClick(ad.id)}
+                    aria-label={ad.title}
+                    class="relative block aspect-[3/10] w-full overflow-hidden rounded-lg bg-gray-900 shadow-lg transition-transform hover:scale-105"
+                >
+                    <img
+                        src={ad.mainImage}
+                        alt={ad.title}
+                        loading="lazy"
+                        decoding="async"
+                        class="h-full w-full object-contain"
+                    />
+                </a>
+                {:else}
                 <!-- מודעה אמיתית מהבילדר — קליק מוביל לדף הנחיתה המקומי -->
                 <a
                     href="/ads/{ad.id}"
@@ -186,6 +205,7 @@
                     </div>
                     {/if}
                 </a>
+                {/if}
             {:else if item.kind === 'pending'}
                 <!-- שלד בזמן הטעינה הראשונה — ניטרלי, בלי "מקום פרסום זה"
                      ובלי מספור, כדי שהטור לא ייראה פנוי לרגע ואז יקפוץ -->
