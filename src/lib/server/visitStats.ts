@@ -10,7 +10,7 @@
 // השרת ולכן סופר גם אותם, ומפצל אותם לפרמטר נפרד בדף הסטטיסטיקה.
 // ============================================================
 
-import { strapiGet, strapiPost, strapiPut, StrapiContentTypeError } from './strapiClient.js';
+import { strapiGet, strapiPost, strapiPut, StrapiContentTypeError, ViewAsReadOnlyError } from './strapiClient.js';
 
 const STATS_CATEGORY = '__ng_stats';
 const FLUSH_INTERVAL_MS = 60_000;
@@ -171,7 +171,8 @@ async function flush(): Promise<void> {
         pending.search += add.search;
         pending.ai     += add.ai;
         pendingMonth = month;
-        console.error('[national-gemach] visit flush failed:', e);
+        // בקשה של מנהל/ת ב"צפה כ…" (קריאה בלבד) — לא תקלה: השטיפה תצא בבקשה הבאה שאינה בצפייה
+        if (!(e instanceof ViewAsReadOnlyError)) console.error('[national-gemach] visit flush failed:', e);
     } finally {
         flushing = false;
     }

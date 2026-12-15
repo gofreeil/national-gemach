@@ -103,14 +103,6 @@ export async function isAdmin(user: SessionUserLike | null | undefined): Promise
     return (await resolveRole(user)) !== null;
 }
 
-/** המנהלים שמוגדרים במשתני הסביבה (לרשימת "התחבר כ…", viewAsPeople.ts) */
-export function envAdminIdentifiers(): { raw: string; role: AdminRole }[] {
-    return [
-        ...ENV_SUPER.map((raw) => ({ raw, role: 'super_admin' as const })),
-        ...ENV_ADMIN.map((raw) => ({ raw, role: 'admin' as const })),
-    ];
-}
-
 /** האם זה הבעלים עצמו (ולא סתם סופר-אדמין) */
 export function isOwner(user: SessionUserLike | null | undefined): boolean {
     if (!user) return false;

@@ -4,7 +4,7 @@
 // ============================================================
 
 import { env } from '$env/dynamic/private';
-import { isViewingAsOther } from './viewAs';
+import { isViewing } from './viewAs';
 
 // כתובת ה-Strapi המשותף — מקובעת לדומיין החי, זהה ל-strapiAuth ולכל מערכת gofreeil.
 // למה לא env.STRAPI_URL: משתנה-הסביבה בפריסה נותר מיושן (דומיין Railway ישן שהוחלף),
@@ -156,7 +156,7 @@ export function summarizePayload(body: unknown): string {
     }
 }
 
-/** "התחבר כ…" (viewAs.ts) — צפייה בשם אדם אחר לקריאה בלבד: שום כתיבה לא יוצאת בשמו/ה */
+/** "צפה כ…" (viewAs.ts) — צפייה כגולש מחובר או כאורח לקריאה בלבד: שום כתיבה לא יוצאת */
 export class ViewAsReadOnlyError extends Error {
     constructor(method: string, path: string) {
         super(`[view-as] read-only: ${method} ${path} not sent`);
@@ -164,7 +164,7 @@ export class ViewAsReadOnlyError extends Error {
 }
 
 function blockWhileViewing(method: string, path: string): void {
-    if (!isViewingAsOther()) return;
+    if (!isViewing()) return;
     console.info(`[view-as] read-only: skipped ${method} ${path}`);
     throw new ViewAsReadOnlyError(method, path);
 }

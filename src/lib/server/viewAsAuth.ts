@@ -1,96 +1,94 @@
 // ============================================================
-// viewAsAuth.ts — מי רשאי/ת "להתחבר כ…" ואת מי, והסשן שנבנה בשם האדם הנבחר (ראו viewAs.ts).
+// viewAsAuth.ts — מי רשאי/ת "צפה כ…", והסשן של "גולש מחובר" (ראו viewAs.ts).
 //
 // בכל בקשה בודקים מחדש, לפי הסשן האמיתי (העוגייה לבדה לא נותנת כלום), עם בדיקת התפקיד
-// של האתר עצמו (admin.ts: משתני סביבה + רשימת האדמינים ב-Strapi):
-//   סופר-אדמין (או בעל האתר) — כל אדם חוץ מעצמו/ה;
-//   מנהל/ת — כל אדם שאינו סופר-אדמין ואינו בעל האתר.
-// האנשים הם חשבונות הרשת (users-permissions של ה-Strapi המשותף), כמו בהתחברות עצמה.
+// של האתר עצמו (admin.ts: בעל/ת האתר, משתני סביבה ורשימת האדמינים ב-Strapi).
+// שני המצבים רק מורידים הרשאות, ואין צפייה בשם אדם מסוים.
+//
+// "גולש מחובר" = החשבון המשותף לכל הרשת "גולש לדוגמה" (viewas-member@gofreeil.com) ב-Strapi
+// המשותף: חבר/ה רגיל/ה, בלי תפקידים ובלי תוכן, ואף אחד לא נכנס אליו. הסשן נבנה כמו שספק
+// gofreeil-sso ב-src/auth.ts בונה אותו כשהחשבון הזה מתחבר (המזהה המספרי ברשת).
+// האתר לא קורא נתונים עם ה-JWT האישי של המשתמש (רק /users/me לתמונה, והחשבון בלי תמונה),
+// ולכן לא מונפק לו JWT.
 // ============================================================
 
 import type { Session } from '@auth/core/types';
-import { isOwner, resolveRole, type AdminRole } from './admin';
+import { isOwner, resolveRole } from './admin';
 import { strapiGet } from './strapiClient';
 import { bestStrapiName, friendlyName } from './strapiAuth';
 import { avatarSrc } from './userAvatar';
 
-export type ViewAsRole = AdminRole;
+/** החשבון המשותף לכל אתרי הרשת: חבר/ה רגיל/ה, בלי תפקידים ובלי תוכן. אף אחד לא נכנס אליו. */
+export const VIEW_AS_MEMBER_EMAIL = 'viewas-member@gofreeil.com';
+export const MEMBER_LABEL = 'גולש מחובר';
+export const GUEST_LABEL = 'אורח';
+
+const MEMBER_TTL_MS = 10 * 60 * 1000;
 
 /** חשבון ברשת — מה שההתחברות (credentials / SSO) רואה */
-export interface NetworkUser {
+interface NetworkUser {
     id: number;
     username: string;
     email: string | null;
     phone: string | null;
-    city: string | null;
-    nickname: string | null;
     avatar_url: string | null;
     blocked: boolean | null;
 }
 
-const FIELDS = ['username', 'email', 'phone', 'city', 'nickname', 'avatar_url', 'blocked'];
+const FIELDS = ['username', 'email', 'phone', 'avatar_url', 'blocked'];
 
-/** חשבונות ברשת לפי מסננים (טוקן השרת). /api/users מדפדף ב-start/limit שטוחים, לא pagination[...] */
-export async function findNetworkUsers(params: Record<string, string>): Promise<NetworkUser[]> {
-    const all: Record<string, string> = { ...params };
-    FIELDS.forEach((f, i) => (all[`fields[${i}]`] = f));
-    const res = await strapiGet<NetworkUser[] | { data?: NetworkUser[] }>('/api/users', all);
-    return Array.isArray(res) ? res : (res.data ?? []);
-}
-
-/** החשבון במזהה המספרי שבסשן (session.user.id בכניסת credentials / SSO) */
-export async function getNetworkUser(id: string): Promise<NetworkUser | undefined> {
-    const key = String(id ?? '').trim();
-    if (!/^\d+$/.test(key)) return undefined;
-    return (await findNetworkUsers({ 'filters[id][$eq]': key, limit: '1' }))[0];
-}
-
-const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
-const nameOf = (u: NetworkUser) => friendlyName(bestStrapiName({ username: u.username }), u.email);
-
-/** התפקיד האמיתי של מי שמחובר/ת, אם הוא מתיר "התחבר כ…" (בדיקה טרייה, admin.ts) */
-export async function viewAsRoleOf(real: Session | null): Promise<ViewAsRole | null> {
+/** האם מי שמחובר/ת באמת רשאי/ת לצפות (בדיקה טרייה לפי הסשן האמיתי, admin.ts) */
+export async function mayViewAs(real: Session | null): Promise<boolean> {
     const u = real?.user;
-    if (!u) return null;
+    if (!u) return false;
     const who = { email: u.email, name: u.name, phone: u.phone };
-    if (isOwner(who)) return 'super_admin';
-    return resolveRole(who).catch(() => null);
+    if (isOwner(who)) return true;
+    return (await resolveRole(who).catch(() => null)) !== null;
 }
 
-/** האם המחובר/ת (בתפקיד role) רשאי/ת לצפות בשם target */
-export async function mayViewAs(role: ViewAsRole, real: Session, target: NetworkUser): Promise<boolean> {
-    if (String(target.id) === String(real.user.id)) return false;
-    const email = norm(real.user.email);
-    if (email && norm(target.email) === email) return false;
-    if (role === 'super_admin') return true;
-    const who = { email: target.email, name: nameOf(target), phone: target.phone };
-    if (isOwner(who)) return false;
-    return (await resolveRole(who).catch(() => null)) !== 'super_admin';
+let memberCache: { at: number; user: NetworkUser } | null = null;
+let memberLoading: Promise<NetworkUser | null> | null = null;
+
+async function loadMember(): Promise<NetworkUser | null> {
+    // לפי האימייל, עם טוקן השרת (לא לפי id קבוע). /api/users מדפדף ב-start/limit שטוחים
+    const params: Record<string, string> = { 'filters[email][$eqi]': VIEW_AS_MEMBER_EMAIL, limit: '1' };
+    FIELDS.forEach((f, i) => (params[`fields[${i}]`] = f));
+    const res = await strapiGet<NetworkUser[] | { data?: NetworkUser[] }>('/api/users', params);
+    const nu = (Array.isArray(res) ? res : (res.data ?? []))[0];
+    if (!nu || nu.blocked) {
+        console.warn(`[view-as] member account ${nu ? 'is blocked' : 'not found'}`);
+        return null;
+    }
+    return nu;
 }
 
-/** האדם שבשמו צופים בבקשה הזאת, אחרי אימות — או null (ואז העוגייה נמחקת) */
-export async function resolveViewAsTarget(real: Session | null, id: string): Promise<NetworkUser | null> {
-    const role = await viewAsRoleOf(real);
-    if (!role || !real) return null;
-    const target = await getNetworkUser(id).catch(() => undefined);
-    return target && !target.blocked && (await mayViewAs(role, real, target)) ? target : null;
+/** "גולש לדוגמה" (במטמון כ-10 דקות) — או null אם לא נמצא / נחסם */
+export async function viewAsMember(): Promise<NetworkUser | null> {
+    if (memberCache && Date.now() - memberCache.at < MEMBER_TTL_MS) return memberCache.user;
+    memberLoading ??= loadMember()
+        .catch(() => null)
+        .then((user) => {
+            memberCache = user ? { at: Date.now(), user } : null;
+            return user;
+        })
+        .finally(() => {
+            memberLoading = null;
+        });
+    return memberLoading;
 }
 
-/** הסשן כפי ש-src/auth.ts היה בונה אותו אילו האדם עצמו התחבר (בלי ה-JWT האישי שלו ל-Strapi) */
-export function sessionFor(target: NetworkUser, expires: string): Session {
+/** הסשן כפי ש-src/auth.ts (ספק gofreeil-sso) בונה אותו כשהחשבון עצמו מתחבר — בלי ה-JWT שלו */
+export function memberSession(member: NetworkUser, expires: string): Session {
+    const email = member.email ?? VIEW_AS_MEMBER_EMAIL;
     return {
         expires,
         user: {
-            id: String(target.id),
-            email: target.email ?? '',
-            name: nameOf(target),
-            image: avatarSrc(target.avatar_url) || null,
-            provider: 'credentials',
-            ...(target.phone ? { phone: target.phone } : {}),
+            id: String(member.id),
+            email,
+            name: friendlyName(bestStrapiName({ username: member.username }), email),
+            image: avatarSrc(member.avatar_url) || undefined,
+            provider: 'gofreeil-sso',
+            ...(member.phone ? { phone: member.phone } : {}),
         },
     } as Session;
 }
-
-/** שם להצגה בפס הצפייה ובהודעת "לקריאה בלבד" */
-export const displayName = (u: NetworkUser): string =>
-    friendlyName(u.nickname || bestStrapiName({ username: u.username }), u.email) || 'משתמש/ת';

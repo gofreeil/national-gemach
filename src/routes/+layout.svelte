@@ -16,19 +16,22 @@
 
     let { children, data } = $props();
 
-    // "התחבר כ…" (ViewAsUser.svelte): בזמן צפייה הפס הצף מציע "חזרה", ולכן התפריט המהיר לא מציע החלפה
+    // "צפה כ…" (ViewAsUser.svelte): בזמן צפייה הפס הצף מציע "חזרה", ולכן התפריט המהיר לא מציע החלפה
     let viewing = $state(false);
     $effect(() => {
         viewing = /(?:^|;\s*)view_as_on=/.test(document.cookie);
     });
-    async function viewAsGuest() {
+    // גולש מחובר — אותו דף נטען מחדש; אורח — לדף הבית (דף אישי היה שולח להתחברות, וזו מבטלת את מצב האורח)
+    async function viewAs(mode: 'member' | 'guest') {
         const res = await fetch('/api/view-as', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode: 'guest' })
+            body: JSON.stringify({ mode })
         }).catch(() => null);
-        if (!res?.ok) return alert('לא הצלחנו לעבור לתצוגת אורח — בדקו את החיבור ונסו שוב');
-        location.href = '/';
+        const out = await res?.json().catch(() => null);
+        if (!res?.ok || !out?.success) return alert(out?.message || 'לא הצלחנו להחליף תצוגה — בדקו את החיבור ונסו שוב');
+        if (mode === 'member') location.reload();
+        else location.href = '/';
     }
 
     // הטענת Google Analytics (gtag) בצד-הלקוח — רק אם הוגדר מזהה מדידה (GA_MEASUREMENT_ID).
@@ -83,11 +86,11 @@
 {/if}
 
 <MobileAdsDrawer user={data.user} />
-<!-- "התחבר כ…" למנהלים (פס צף בפינה): השרת מחליף את הסשן עצמו, כאן רק הבחירה והחזרה -->
+<!-- "צפה כ…" למנהלים (פס צף בפינה): גולש מחובר או אורח. השרת מחליף את הסשן עצמו, כאן רק הבחירה והחזרה -->
 <ViewAsUser admin={!!data.adminRole} />
 <ProfileQuickMenu
 	items={data.user ? [{ href: '/profile', icon: '👤', label: 'האזור האישי' }, { href: '/advertise/manage', icon: '📢', label: 'הפרסומות שלי' }, { href: '/gemachim', icon: '🤝', label: 'כל הגמ"חים' }, ...(data.adminRole ? [{ href: '/profile#admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/ads', icon: '📋', label: 'ניהול פרסומות' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }] : [])] : []}
-	views={data.adminRole && !viewing ? [{ icon: '👥', label: 'התחבר כ…', pick: () => dispatchEvent(new Event('view-as:open')) }, { icon: '👻', label: 'הכנס כאורח', pick: viewAsGuest }] : []}
+	views={data.adminRole && !viewing ? [{ icon: '👤', label: 'צפה כגולש מחובר', pick: () => viewAs('member') }, { icon: '👻', label: 'הכנס כאורח', pick: () => viewAs('guest') }] : []}
 />
 
 <!-- שכבת פרסומת-הביניים (5 שניות בקליק על גמ"ח / "גלה טלפון"). כבויה עד שיעלו פרסומות. -->

@@ -6,8 +6,8 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			auth: () => Promise<import('@auth/sveltekit').Session | null>;
-			/** "התחבר כ…" (lib/server/viewAs.ts): בצפייה — אורח, או האדם שהסשן הוחלף אליו (לקריאה בלבד) */
-			viewAs?: { guest: boolean; id: string; name: string };
+			/** "צפה כ…" (lib/server/viewAs.ts): בצפייה — גולש מחובר (החשבון המשותף) או אורח, לקריאה בלבד */
+			viewAs?: { mode: 'member' | 'guest'; name: string };
 			/** בצפייה: הסשן האמיתי של המנהל/ת (להחלפה ולחזרה, /api/view-as) */
 			realAuth?: () => Promise<import('@auth/sveltekit').Session | null>;
 		}
