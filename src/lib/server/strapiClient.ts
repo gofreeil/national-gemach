@@ -4,6 +4,7 @@
 // ============================================================
 
 import { env } from '$env/dynamic/private';
+import { isViewingAsOther } from './viewAs';
 
 // כתובת ה-Strapi המשותף — מקובעת לדומיין החי, זהה ל-strapiAuth ולכל מערכת gofreeil.
 // למה לא env.STRAPI_URL: משתנה-הסביבה בפריסה נותר מיושן (דומיין Railway ישן שהוחלף),
@@ -155,7 +156,21 @@ export function summarizePayload(body: unknown): string {
     }
 }
 
+/** "התחבר כ…" (viewAs.ts) — צפייה בשם אדם אחר לקריאה בלבד: שום כתיבה לא יוצאת בשמו/ה */
+export class ViewAsReadOnlyError extends Error {
+    constructor(method: string, path: string) {
+        super(`[view-as] read-only: ${method} ${path} not sent`);
+    }
+}
+
+function blockWhileViewing(method: string, path: string): void {
+    if (!isViewingAsOther()) return;
+    console.info(`[view-as] read-only: skipped ${method} ${path}`);
+    throw new ViewAsReadOnlyError(method, path);
+}
+
 async function strapiWrite<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
+    blockWhileViewing(method, path);
     const payload = JSON.stringify(body);
     for (let attempt = 1; ; attempt++) {
         let res: Response;
@@ -190,6 +205,7 @@ export function strapiPut<T = unknown>(path: string, body: unknown): Promise<T> 
 }
 
 export async function strapiDelete<T = unknown>(path: string): Promise<T> {
+    blockWhileViewing('DELETE', path);
     const res = await fetch(STRAPI_URL + path, {
         method:  'DELETE',
         headers: getHeaders(),

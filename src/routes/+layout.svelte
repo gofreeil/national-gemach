@@ -16,6 +16,21 @@
 
     let { children, data } = $props();
 
+    // "התחבר כ…" (ViewAsUser.svelte): בזמן צפייה הפס הצף מציע "חזרה", ולכן התפריט המהיר לא מציע החלפה
+    let viewing = $state(false);
+    $effect(() => {
+        viewing = /(?:^|;\s*)view_as_on=/.test(document.cookie);
+    });
+    async function viewAsGuest() {
+        const res = await fetch('/api/view-as', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'guest' })
+        }).catch(() => null);
+        if (!res?.ok) return alert('לא הצלחנו לעבור לתצוגת אורח — בדקו את החיבור ונסו שוב');
+        location.href = '/';
+    }
+
     // הטענת Google Analytics (gtag) בצד-הלקוח — רק אם הוגדר מזהה מדידה (GA_MEASUREMENT_ID).
     // עלות שרת אפסית: הסקריפט נטען מגוגל, לא מהשרת שלנו.
     onMount(() => {
@@ -68,11 +83,11 @@
 {/if}
 
 <MobileAdsDrawer user={data.user} />
-<!-- מתג "כניסה כמשתמש רגיל" למנהלים (צף בפינה) -->
-<ViewAsUser uid={data.user?.id} />
+<!-- "התחבר כ…" למנהלים (פס צף בפינה): השרת מחליף את הסשן עצמו, כאן רק הבחירה והחזרה -->
+<ViewAsUser admin={!!data.adminRole} />
 <ProfileQuickMenu
-	items={data.user ? [{ href: '/profile', icon: '👤', label: 'האזור האישי' }, { href: '/advertise/manage', icon: '📢', label: 'הפרסומות שלי' }, { href: '/gemachim', icon: '🤝', label: 'כל הגמ"חים' }] : []}
-	adminItems={[{ href: '/profile#admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/ads', icon: '📋', label: 'ניהול פרסומות' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }]} userToggle={{ guest: true, uid: data.user?.id }}
+	items={data.user ? [{ href: '/profile', icon: '👤', label: 'האזור האישי' }, { href: '/advertise/manage', icon: '📢', label: 'הפרסומות שלי' }, { href: '/gemachim', icon: '🤝', label: 'כל הגמ"חים' }, ...(data.adminRole ? [{ href: '/profile#admin', icon: '🛡️', label: 'ניהול' }, { href: '/admin/ads', icon: '📋', label: 'ניהול פרסומות' }, { href: '/admin/stats', icon: '📊', label: 'סטטיסטיקות' }] : [])] : []}
+	views={data.adminRole && !viewing ? [{ icon: '👥', label: 'התחבר כ…', pick: () => dispatchEvent(new Event('view-as:open')) }, { icon: '👻', label: 'הכנס כאורח', pick: viewAsGuest }] : []}
 />
 
 <!-- שכבת פרסומת-הביניים (5 שניות בקליק על גמ"ח / "גלה טלפון"). כבויה עד שיעלו פרסומות. -->

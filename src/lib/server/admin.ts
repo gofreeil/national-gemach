@@ -10,7 +10,6 @@
 
 import { error, redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
-import { viewingAsUser, viewingAsAdmin } from './viewAs';
 import {
     getAdmins,
     normalizeEmail,
@@ -75,13 +74,7 @@ function matchesAny(ids: Set<string>, raw: string): boolean {
  * super_admin גובר על admin אם קיימת התאמה לשניהם.
  */
 export async function resolveRole(user: SessionUserLike | null | undefined): Promise<AdminRole | null> {
-    const role = await actualRole(user);
-    return role === 'super_admin' && viewingAsAdmin() ? 'admin' : role;
-}
-
-async function actualRole(user: SessionUserLike | null | undefined): Promise<AdminRole | null> {
     if (!user || (!user.email && !user.name && !user.phone)) return null;
-    if (viewingAsUser()) return null; // מנהל/ת במצב "תצוגת משתמש רגיל"
     const ids = userIdentifiers(user);
 
     // 1. bootstrap מסביבה
@@ -108,6 +101,14 @@ async function actualRole(user: SessionUserLike | null | undefined): Promise<Adm
 
 export async function isAdmin(user: SessionUserLike | null | undefined): Promise<boolean> {
     return (await resolveRole(user)) !== null;
+}
+
+/** המנהלים שמוגדרים במשתני הסביבה (לרשימת "התחבר כ…", viewAsPeople.ts) */
+export function envAdminIdentifiers(): { raw: string; role: AdminRole }[] {
+    return [
+        ...ENV_SUPER.map((raw) => ({ raw, role: 'super_admin' as const })),
+        ...ENV_ADMIN.map((raw) => ({ raw, role: 'admin' as const })),
+    ];
 }
 
 /** האם זה הבעלים עצמו (ולא סתם סופר-אדמין) */

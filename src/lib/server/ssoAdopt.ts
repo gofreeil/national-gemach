@@ -2,6 +2,7 @@ import type { Cookies, Handle } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { SHARED_COOKIE } from './recovery';
 import { markSignedOut } from './signedOut';
+import { VIEW_AS_COOKIE } from './viewAs';
 
 // ============================================================
 // זיהוי אוטומטי בלי לחיצה: מי שהתחבר/נרשם באחד מאתרי *.gofreeil.com נושא
@@ -47,6 +48,8 @@ export const ssoAutoAdopt: Handle = async ({ event, resolve }) => {
 	}
 	if (SKIP_PATH.test(url.pathname)) return resolve(event);
 	if (!cookies.get(SHARED_COOKIE) || cookies.get(TRIED_COOKIE)) return resolve(event);
+	// "התחבר כ…" / "הכנס כאורח" (viewAs.ts) — העוגייה המשותפת היא של המנהל/ת, לא מאמצים אותה
+	if (cookies.get(VIEW_AS_COOKIE)) return resolve(event);
 	// כבר יש סשן מקומי — אין מה לאמץ
 	if (SESSION_COOKIE.test(request.headers.get('cookie') ?? '')) return resolve(event);
 
