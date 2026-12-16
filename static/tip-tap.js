@@ -3,12 +3,13 @@
  * מקור: TV/server-scripts/basicedit/plugin/BasicEdit/tip-tap.js. אותו קובץ בכל אתרי הרשת.
  *
  * בטלפון ובטאבלט (אין ריחוף עכבר) טופטיפ לא נראה אף פעם. לכן ליד כל רכיב שיש לו טופטיפ שמוסיף מידע
- * (title / data-tooltip / data-tip / data-original-title; ובכפתור אייקון קטן בלי כיתוב גם aria-label) נוסף סימן ? קטן; לחיצה עליו פותחת בועה עם ההסבר,
+ * (title / data-tooltip / data-tip / data-original-title) נוסף סימן ? קטן; לחיצה עליו פותחת בועה עם ההסבר,
  * ולחיצה נוספת / בחוץ / גלילה סוגרת. הלחיצה על הסימן לא מפעילה את הכפתור. במחשב (עם עכבר) הקובץ לא עושה כלום.
  *
- * מה מקבל סימן: טופטיפ שהוא הסבר (3 מילים ו-15 תווים לפחות) ואינו חוזר על הטקסט שכבר מוצג.
+ * מה מקבל סימן: רק דבר מסובך, כלומר הסבר של 10 מילים ו-60 תווים לפחות שאינו חוזר על הטקסט שכבר מוצג
+ * (2026-12-16, המשתמש: "בנייד זה נורא מכער את האתר צריך להיות רק לדברים מסובכים בלבד"; קודם 3 מילים ו-15 תווים).
  * לא מקבלים: כרטיסים עם תמונה (השם בטופטיפ), תגיות קטנות (.badge / .label), נגן, iframe.
- * רכיב שלא צריך סימן: data-notip. רכיב חדש עם הסבר: מספיק title בעברית, הסימן מופיע לבד.
+ * רכיב שלא צריך סימן: data-notip. רכיב מסובך: כותבים title מפורט, והסימן מופיע לבד.
  * בדיקה במחשב: sessionStorage.tipTapTest = '1' ורענון. חל רק על הלשונית הזו ונמחק כשסוגרים אותה, כדי שדגל
  * שנשכח לא יישאר בדפדפן של המשתמש (2026-12-16: דגל ב-localStorage נשאר אצלו והסימנים הופיעו לו במחשב).
  */
@@ -21,9 +22,9 @@
   try { if (window.sessionStorage.getItem('tipTapTest') === '1') { touch = true; } } catch (e) {}
   if (!touch) { return; }
 
-  var MIN = 15, WORDS = 3;
+  var MIN = 60, WORDS = 10;
   var ATTRS = ['data-tooltip', 'data-tip', 'data-original-title', 'title'];
-  var SEL = '[title], [data-tooltip], [data-tip], [data-original-title], button[aria-label], a[aria-label], [role=button][aria-label]';
+  var SEL = '[title], [data-tooltip], [data-tip], [data-original-title]';
   var SKIP = 'header, .header, [data-notip], .gTipI, #gTipBubble, iframe, svg, option, video, audio, .badge, .label, .benefit-cta';
   var CSS =
     '.gTipI { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 18px; height: 18px; ' +
@@ -41,9 +42,6 @@
   function shown(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
   function rawTip(el) {
     for (var i = 0; i < ATTRS.length; i++) { var v = el.getAttribute(ATTRS[i]); if (v) { return v; } }
-    // כפתור אייקון בלבד (בלי כיתוב) וקטן: התווית הנגישה היא ההסבר היחיד שלו
-    var al = el.getAttribute('aria-label');
-    if (al && !/[A-Za-z\u0590-\u05FF]{2}/.test(el.innerText || '') && el.offsetWidth <= 64 && el.offsetHeight <= 64) { return al; }
     return '';
   }
   var parser = window.DOMParser ? new window.DOMParser() : null;
