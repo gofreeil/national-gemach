@@ -27,13 +27,15 @@
   var SEL = '[title], [data-tooltip], [data-tip], [data-original-title]';
   var SKIP = 'header, .header, [data-notip], .gTipI, #gTipBubble, iframe, svg, option, video, audio, .badge, .label, .benefit-cta';
   var CSS =
-    '.gTipI { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 18px; height: 18px; ' +
-    'margin: 0 4px; padding: 0; font: 700 12px/1 Arial, sans-serif; color: #fff; background: #2f80ed; border: 0; ' +
-    'border-radius: 50%; vertical-align: middle; cursor: pointer; opacity: .9; position: relative; z-index: 5; ' +
+    '.gTipI { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: 0 0 auto; width: 14px; height: 14px; ' +
+    'margin: 0 4px; padding: 0; font: 400 10px/1 Arial, sans-serif; color: inherit; background: transparent; border: 1px solid currentColor; ' +
+    'border-radius: 50%; vertical-align: middle; cursor: pointer; opacity: .5; position: relative; z-index: 5; ' +
     '-webkit-tap-highlight-color: transparent; text-decoration: none; text-transform: none; letter-spacing: 0; }' +
-    '.gTipI.gCorner { position: absolute; top: -6px; inset-inline-start: -6px; width: 16px; height: 16px; margin: 0; font-size: 11px; z-index: 6; }' +
+    '.gTipI.gCorner { position: absolute; top: -6px; inset-inline-start: -6px; margin: 0; color: #fff; background: #7b8794; border: 0; opacity: .75; z-index: 6; }' +
     '.gTipI.gCorner.gIn { top: 1px; inset-inline-start: 1px; }' +
-    '.gTipI.gOn { background: #f0a020; opacity: 1; }' +
+    '.gTipI.gOn { opacity: 1; }' +
+    // הסימן קטן ועדין; שטח הלחיצה נשאר 30px
+    '.gTipI::after { content: ""; position: absolute; inset: -9px; }' +
     '#gTipBubble { position: fixed; z-index: 2147483200; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px; ' +
     'font: 14px/1.5 system-ui, Arial, sans-serif; color: #f3f6f9; background: #1f2a33; border: 1px solid rgba(47, 128, 237, .6); ' +
     'border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); direction: rtl; text-align: right; white-space: pre-line; }';
