@@ -9,14 +9,16 @@
  * מה מקבל סימן: טופטיפ שהוא הסבר (3 מילים ו-15 תווים לפחות) ואינו חוזר על הטקסט שכבר מוצג.
  * לא מקבלים: כרטיסים עם תמונה (השם בטופטיפ), תגיות קטנות (.badge / .label), נגן, iframe.
  * רכיב שלא צריך סימן: data-notip. רכיב חדש עם הסבר: מספיק title בעברית, הסימן מופיע לבד.
- * בדיקה במחשב: localStorage.tipTapTest = '1' ורענון.
+ * בדיקה במחשב: sessionStorage.tipTapTest = '1' ורענון. חל רק על הלשונית הזו ונמחק כשסוגרים אותה, כדי שדגל
+ * שנשכח לא יישאר בדפדפן של המשתמש (2026-12-16: דגל ב-localStorage נשאר אצלו והסימנים הופיעו לו במחשב).
  */
 (function () {
   if (window.__gTipTap) { return; }
   window.__gTipTap = true;
   var touch = false;
   try { touch = window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
-  try { if (window.localStorage.getItem('tipTapTest') === '1') { touch = true; } } catch (e) {}
+  try { window.localStorage.removeItem('tipTapTest'); } catch (e) {} // דגל ישן שנשכח בדפדפנים
+  try { if (window.sessionStorage.getItem('tipTapTest') === '1') { touch = true; } } catch (e) {}
   if (!touch) { return; }
 
   var MIN = 15, WORDS = 3;
