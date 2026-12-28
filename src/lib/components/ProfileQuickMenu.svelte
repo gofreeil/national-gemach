@@ -217,6 +217,8 @@
                 </button>
             {/each}
         {/if}
+        <!-- התראות לטלפון: push-client.js מצייר כאן הפעלה / כיבוי -->
+        <gf-push></gf-push>
     </div>
 {/if}
 
@@ -276,6 +278,7 @@
         color: #b45309;
         border-top: 1px solid rgba(236, 72, 153, 0.25);
     }
+    gf-push { margin-top: 5px; font-size: 13px; color: #1e293b; }
     .back {
         position: fixed;
         bottom: 10px;

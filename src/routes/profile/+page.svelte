@@ -195,6 +195,8 @@
 						{role === 'super_admin' ? '★ סופר-אדמין' : 'אדמין'}
 					</p>
 				{/if}
+				<!-- התראות לטלפון במכשיר הזה (push-client.js) -->
+				<gf-push style="margin-top:12px"></gf-push>
 
 				<div class="mt-4 flex flex-col gap-2">
 					<a href="https://community.gofreeil.com/profile" class="rounded-xl bg-gradient-to-r from-amber-500 to-pink-600 px-4 py-2 text-sm font-bold text-white transition hover:opacity-90">

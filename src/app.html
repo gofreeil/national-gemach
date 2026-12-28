@@ -3,6 +3,8 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="manifest" href="/site.webmanifest" />
+		<link rel="apple-touch-icon" href="/icons/app-180.png" />
 		<!-- הגופן (Heebo) מתארח אצלנו ומוגדר ב-@font-face שב-app.css — אין כאן
 		     עוד link לגוגל: זו הייתה בקשה חוסמת-רינדור לשרת חיצוני. -->
 		<!-- המודעות נטענות בצד-הלקוח (adSlots.ts); ה-preload משגר את הבקשה
@@ -23,6 +25,8 @@
 			}, true);
 		</script>
 		<script src="/tip-tap.js" defer></script>
+		<!-- התראות לטלפון למי שהתקין את האתר כאפליקציה: קובץ אחד לכל אתרי הרשת (ריפו community-backend) + static/sw.js -->
+		<script src="https://api.gofreeil.com/push-client.js" defer></script>
 		<script src="/site-motion.js" defer></script>
 		%sveltekit.head%
 		<!-- נגן צף לסרטונים מוטמעים מ-tv.gofreeil.com: מי שלחץ וגלל, הסרטון ממשיך איתו בפינה. -->
