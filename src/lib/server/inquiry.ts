@@ -10,7 +10,7 @@
 // ============================================================
 
 import type { Gemach } from '$lib/gemachData';
-import { sendSms, smsEnabled, toMobileE164 } from './sms';
+import { NoticeOffError, sendNotice, smsEnabled, toMobileE164 } from './sms';
 import { takeInquirySlot } from './db';
 
 const MAX_PER_GEMACH_DAY = 10;
@@ -61,6 +61,11 @@ export async function sendInquiry(
         `הודעה חדשה לגמ"ח "${g.name}" מאתר הגמ"ח הארצי:\n` +
         `${message}\n` +
         `מאת: ${name ? `${name}, ` : ''}${phone}`;
-    await sendSms(ownerMobile(g)!, body);
+    try {
+        await sendNotice(ownerMobile(g)!, body);
+    } catch (e) {
+        if (e instanceof NoticeOffError) return { ok: false, error: 'בעל הגמ"ח לא מקבל כרגע הודעות מהאתר. התקשרו אליו בטלפון שבכרטיס' };
+        throw e;
+    }
     return { ok: true };
 }

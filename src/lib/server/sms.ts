@@ -20,6 +20,7 @@
 // ============================================================
 
 import { env } from '$env/dynamic/private';
+import { strapiPost } from './strapiClient';
 
 function smsgateConfigured(): boolean {
     return !!(env.SMSGATE_LOGIN && env.SMSGATE_PASSWORD);
@@ -99,4 +100,19 @@ export async function sendSms(to: string, body: string): Promise<void> {
     if (traccarConfigured()) return sendViaTraccar(to, body);
     if (twilioConfigured()) return sendViaTwilio(to, body);
     throw new Error('sendSms: אף ספק SMS אינו מוגדר (SMSGATE_* / TRACCAR_SMS_TOKEN / TWILIO_*)');
+}
+
+/** מי שכיבה "התראות ו-SMS" בפרופיל */
+export class NoticeOffError extends Error {}
+
+/**
+ * הודעה יזומה (לא קוד אימות), דרך השרת המשותף: מי שכיבה את המתג בפרופיל לא מקבל,
+ * ומי שיש לו אפליקציה מקבל התראה במקום SMS (community-backend/src/utils/phoneNotice.ts).
+ */
+export async function sendNotice(to: string, body: string): Promise<void> {
+    const res = await strapiPost<{ results?: { ok: boolean; error?: string }[] }>('/api/admin/sms/send', { message: body, recipients: [{ phone: to }] });
+    const r = res.results?.[0];
+    if (r?.ok) return;
+    if (r?.error?.startsWith('כיבה')) throw new NoticeOffError(r.error);
+    throw new Error(`sendNotice: ${r?.error ?? 'no result'}`);
 }

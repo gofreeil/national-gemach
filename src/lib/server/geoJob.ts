@@ -20,7 +20,7 @@ import { getAllGemachim, geocodeGemachById, patchGemachGeo } from './db';
 import { hasValidCoords } from './geocode';
 import { getConfigValue, setConfigValue } from './adminStore';
 import { declineToken, geoToken, getInviteLog, listInviteCandidates } from './claimInvite';
-import { sendSms, smsEnabled, toMobileE164 } from './sms';
+import { sendNotice, smsEnabled, toMobileE164 } from './sms';
 import { isApproxGeo, type Gemach } from '$lib/gemachData';
 import { SITE_URL } from '$lib/seo';
 
@@ -123,7 +123,7 @@ export async function runGeoJob(opts: { budgetMs?: number } = {}): Promise<GeoJo
     for (const g of due.slice(0, MAX_SMS_PER_RUN)) {
         if (Date.now() > deadline + 10_000) break;
         try {
-            await sendSms(toMobileE164(g.phone ?? '') as string, renderGeoRequest(g));
+            await sendNotice(toMobileE164(g.phone ?? '') as string, renderGeoRequest(g));
             await patchGemachGeo(g.id, { asked: new Date().toISOString() });
             res.smsSent++;
         } catch (e) {

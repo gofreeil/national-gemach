@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { getAdminContext } from '$lib/server/admin';
-import { sendSms, smsEnabled, toMobileE164 } from '$lib/server/sms';
+import { NoticeOffError, sendNotice, smsEnabled, toMobileE164 } from '$lib/server/sms';
 import {
     DEFAULT_TEMPLATE, MAX_SMS_CHARS, PLACEHOLDERS,
     getInviteLog, getInviteTemplate, inviteLinks, inviteTarget, listInviteCandidates,
@@ -114,8 +114,9 @@ export const actions: Actions = {
             ...inviteLinks(url.origin, id),
         });
         try {
-            await sendSms(target.e164, message);
+            await sendNotice(target.e164, message);
         } catch (e) {
+            if (e instanceof NoticeOffError) return fail(409, { id, error: 'בעל הגמ"ח כיבה התראות ו-SMS בפרופיל שלו' });
             console.error('[claim-invite] send failed:', e);
             return fail(502, { id, error: 'השליחה נכשלה — נסו שוב' });
         }
@@ -139,9 +140,10 @@ export const actions: Actions = {
             ...inviteLinks(url.origin, target ? id : 'example'),
         });
         try {
-            await sendSms(e164, message);
+            await sendNotice(e164, message);
             return { message: 'הודעת בדיקה נשלחה 📲' };
         } catch (e) {
+            if (e instanceof NoticeOffError) return fail(409, { error: 'במספר הזה כיבו התראות ו-SMS בפרופיל' });
             console.error('[claim-invite] test failed:', e);
             return fail(502, { error: 'שליחת הבדיקה נכשלה' });
         }
