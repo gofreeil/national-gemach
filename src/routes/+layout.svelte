@@ -1,6 +1,6 @@
 <script lang="ts">
     import '../app.css';
-    import 'flag-icons/css/flag-icons.min.css';
+    import '$lib/flags.css';
     import '$lib/i18n';
     import ProfileQuickMenu from '$lib/components/ProfileQuickMenu.svelte';
     import Header from '$lib/components/Header.svelte';
